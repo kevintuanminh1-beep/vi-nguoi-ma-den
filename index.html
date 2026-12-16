@@ -2167,11 +2167,12 @@ img { max-width: 100%; display: block; }
 
 .yt-hidden-holder {
   position: fixed;
-  width: 2px;
-  height: 2px;
+  width: 200px;
+  height: 113px;
   bottom: 0;
   right: 0;
-  opacity: 0.001;
+  opacity: 0.01;
+  z-index: -1;
   pointer-events: none;
   overflow: hidden;
 }
@@ -2548,12 +2549,9 @@ img { max-width: 100%; display: block; }
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) ctx = new AudioCtx();
       }
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
       return ctx;
     }
-    function tone(freq, dur = 0.08, type = 'sine', vol = 0.045, delay = 0) {
-      const c = getCtx();
-      if (!c) return;
+    function scheduleTone(c, freq, dur, type, vol, delay) {
       const now = c.currentTime + delay;
       const osc = c.createOscillator();
       const gain = c.createGain();
@@ -2567,12 +2565,29 @@ img { max-width: 100%; display: block; }
       osc.start(now);
       osc.stop(now + dur + 0.02);
     }
+    function tone(freq, dur = 0.08, type = 'sine', vol = 0.08, delay = 0) {
+      const c = getCtx();
+      if (!c) return;
+      if (c.state === 'suspended') {
+        c.resume().then(() => {
+          if (state.sfxEnabled) scheduleTone(c, freq, dur, type, vol, delay);
+        }).catch(() => {});
+        return;
+      }
+      scheduleTone(c, freq, dur, type, vol, delay);
+    }
+    const unlockOnce = () => {
+      const c = getCtx();
+      if (c && c.state === 'suspended') c.resume().catch(() => {});
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('keydown', unlockOnce, { passive: true });
     return {
-      click() { tone(660, 0.06, 'sine', 0.035); tone(990, 0.05, 'triangle', 0.02, 0.02); },
-      chime() { tone(523.25, 0.18, 'sine', 0.05, 0); tone(659.25, 0.2, 'sine', 0.045, 0.07); tone(783.99, 0.28, 'triangle', 0.04, 0.14); },
-      heart() { tone(784, 0.08, 'sine', 0.04, 0); tone(1046.5, 0.14, 'sine', 0.035, 0.05); },
-      success() { tone(587.3, 0.16, 'sine', 0.05, 0); tone(740, 0.18, 'sine', 0.05, 0.08); tone(880, 0.22, 'sine', 0.05, 0.16); tone(1174.6, 0.34, 'triangle', 0.045, 0.24); },
-      error() { tone(310, 0.16, 'triangle', 0.04, 0); tone(240, 0.22, 'sine', 0.04, 0.09); }
+      click() { tone(660, 0.06, 'sine', 0.07); tone(990, 0.05, 'triangle', 0.045, 0.02); },
+      chime() { tone(523.25, 0.18, 'sine', 0.085, 0); tone(659.25, 0.2, 'sine', 0.075, 0.07); tone(783.99, 0.28, 'triangle', 0.065, 0.14); },
+      heart() { tone(784, 0.08, 'sine', 0.075, 0); tone(1046.5, 0.14, 'sine', 0.065, 0.05); },
+      success() { tone(587.3, 0.16, 'sine', 0.085, 0); tone(740, 0.18, 'sine', 0.085, 0.08); tone(880, 0.22, 'sine', 0.085, 0.16); tone(1174.6, 0.34, 'triangle', 0.075, 0.24); },
+      error() { tone(310, 0.16, 'triangle', 0.075, 0); tone(240, 0.22, 'sine', 0.075, 0.09); }
     };
   })();
 
@@ -2787,14 +2802,16 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     searchQuery: '',
     currentPage: 1,
     ownerMode: false,
-    sfxEnabled: true,
+    sfxEnabled: localStorage.getItem('vnm_sfx_enabled_v1') !== '0',
     currentUserId: null,
     grantedHiddenChars: {}, // charId -> true when opened via valid private link
     notifTab: 'verifications',
     ytVideoId: '',
+    ytLoadedVideoId: '',
     ytPlaying: false,
     ytVolume: 65,
     ytReady: false,
+    ytInitializing: false,
     ytPlayer: null,
     musicMode: 'none', // 'none' | 'bg' | 'char'
     activeCharMusicId: null,
@@ -3812,7 +3829,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     if (!url) return '';
     const trimmed = url.trim();
     const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/,
+      /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
       /^([A-Za-z0-9_-]{11})$/
     ];
     for (const p of patterns) {
@@ -3838,29 +3855,63 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   function initYoutubePlayer() {
     if (!state.ytVideoId) return;
-    if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === 'function') {
+    if (state.ytPlayer && state.ytReady && typeof state.ytPlayer.loadVideoById === 'function') {
       if (state.pendingAutoPlay) {
         state.pendingAutoPlay = false;
+        if (state.ytVolume > 0 && typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
         state.ytPlayer.setVolume(state.ytVolume);
-        state.ytPlayer.loadVideoById(state.ytVideoId);
-      } else {
+        if (state.ytLoadedVideoId !== state.ytVideoId) {
+          state.ytLoadedVideoId = state.ytVideoId;
+          state.ytPlayer.loadVideoById(state.ytVideoId);
+        } else {
+          state.ytPlayer.playVideo();
+        }
+      } else if (state.ytLoadedVideoId !== state.ytVideoId && !state.ytPlaying) {
+        state.ytLoadedVideoId = state.ytVideoId;
         state.ytPlayer.cueVideoById(state.ytVideoId);
       }
       return;
     }
+    if (state.ytInitializing) return;
     if (!window.YT || !window.YT.Player) return;
+
+    state.ytInitializing = true;
+    state.ytLoadedVideoId = state.ytVideoId;
+    const pVars = { autoplay: state.pendingAutoPlay ? 1 : 0, controls: 0, playsinline: 1, enablejsapi: 1 };
+    if (window.location.protocol && window.location.protocol.startsWith('http')) {
+      pVars.origin = window.location.origin;
+    }
+
     state.ytPlayer = new YT.Player('yt-player-frame', {
-      height: '2',
-      width: '2',
+      height: '113',
+      width: '200',
       videoId: state.ytVideoId,
-      playerVars: { autoplay: state.pendingAutoPlay ? 1 : 0, controls: 0, playsinline: 1 },
+      playerVars: pVars,
       events: {
         onReady: (e) => {
+          state.ytInitializing = false;
           state.ytReady = true;
+          if (state.ytVolume > 0 && typeof e.target.unMute === 'function') e.target.unMute();
           e.target.setVolume(state.ytVolume);
           if (state.pendingAutoPlay) {
             state.pendingAutoPlay = false;
-            e.target.loadVideoById(state.ytVideoId);
+            if (state.ytLoadedVideoId !== state.ytVideoId) {
+              state.ytLoadedVideoId = state.ytVideoId;
+              e.target.loadVideoById(state.ytVideoId);
+            } else {
+              e.target.playVideo();
+            }
+          }
+          updateMusicWidgetUI();
+        },
+        onError: (e) => {
+          state.ytInitializing = false;
+          state.ytPlaying = false;
+          state.pendingAutoPlay = false;
+          if (e && (e.data === 101 || e.data === 150)) {
+            showToast('Video YouTube này không cho phép phát nhúng ngoài web, hãy chọn video khác.');
+          } else {
+            showToast('Không thể phát link YouTube này, vui lòng kiểm tra lại link.');
           }
           updateMusicWidgetUI();
         },
@@ -3876,6 +3927,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
               if (bgVid) {
                 state.musicMode = 'bg';
                 state.ytVideoId = bgVid;
+                state.ytLoadedVideoId = bgVid;
                 state.ytPlaying = true;
                 e.target.setVolume(state.ytVolume);
                 e.target.loadVideoById(bgVid);
@@ -3898,11 +3950,12 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   function syncYouTubeFromData() {
     const vid = extractYoutubeId(dbData.youtubeUrl);
     if (state.musicMode !== 'char') {
-      if (state.ytVideoId !== vid) state.ytPlaying = false;
+      const changedVid = state.ytVideoId !== vid;
+      if (changedVid) state.ytPlaying = false;
       state.ytVideoId = vid;
       state.musicMode = vid ? 'bg' : 'none';
+      if (vid && (!state.ytReady || changedVid)) ensureYoutubeApiLoaded();
     }
-    if (vid) ensureYoutubeApiLoaded();
     updateMusicWidgetUI();
   }
 
@@ -3912,12 +3965,14 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       if (!state.ytPlayer || !state.ytReady) {
         state.pendingAutoPlay = true;
         ensureYoutubeApiLoaded();
+        showToast('Đang tải trình phát nhạc YouTube...');
         return;
       }
       if (state.ytPlaying) {
         state.ytPlayer.pauseVideo();
         state.ytPlaying = false;
       } else {
+        if (state.ytVolume > 0 && typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
         state.ytPlayer.setVolume(state.ytVolume);
         state.ytPlayer.playVideo();
         state.ytPlaying = true;
@@ -3939,14 +3994,18 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
     state.musicMode = 'bg';
     state.activeCharMusicId = null;
-    if (state.ytVideoId !== bgVid) {
+    if (state.ytVideoId !== bgVid || state.ytLoadedVideoId !== bgVid) {
       state.ytVideoId = bgVid;
       state.pendingAutoPlay = true;
       if (!state.ytPlayer || !state.ytReady) {
         ensureYoutubeApiLoaded();
+        showToast('Đang kết nối trình phát nhạc YouTube...');
       } else {
+        if (state.ytVolume > 0 && typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
         state.ytPlayer.setVolume(state.ytVolume);
+        state.ytLoadedVideoId = bgVid;
         state.ytPlayer.loadVideoById(bgVid);
+        state.ytPlaying = true;
         state.pendingAutoPlay = false;
       }
       updateMusicWidgetUI();
@@ -3962,6 +4021,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       state.ytPlayer.pauseVideo();
       state.ytPlaying = false;
     } else {
+      if (state.ytVolume > 0 && typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
       state.ytPlayer.setVolume(state.ytVolume);
       state.ytPlayer.playVideo();
       state.ytPlaying = true;
@@ -3978,7 +4038,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    // If this character's song is already playing -> pause it
     if (state.musicMode === 'char' && state.activeCharMusicId === char.id && state.ytPlaying) {
       if (state.ytPlayer && state.ytReady) state.ytPlayer.pauseVideo();
       state.ytPlaying = false;
@@ -3986,7 +4045,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    // Stop background music (if any) and switch player to character music
     state.musicMode = 'char';
     state.activeCharMusicId = char.id;
     state.ytVideoId = charVid;
@@ -3997,8 +4055,14 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       showToast(`Đang tải giai điệu của ${char.name}...`);
     } else {
       state.pendingAutoPlay = false;
+      if (state.ytVolume > 0 && typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
       state.ytPlayer.setVolume(state.ytVolume);
-      state.ytPlayer.loadVideoById(charVid);
+      if (state.ytLoadedVideoId !== charVid) {
+        state.ytLoadedVideoId = charVid;
+        state.ytPlayer.loadVideoById(charVid);
+      } else {
+        state.ytPlayer.playVideo();
+      }
       state.ytPlaying = true;
     }
     updateMusicWidgetUI();
@@ -4009,7 +4073,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const bgTopBtn = document.getElementById('btn-bg-music-toggle');
     if (bgTopBtn) {
       bgTopBtn.classList.toggle('hidden', !bgVid);
-      bgTopBtn.classList.toggle('playing-pulse', state.ytPlaying && state.musicMode === 'bg');
+      const isBgPlaying = state.ytPlaying && state.musicMode === 'bg';
+      bgTopBtn.classList.toggle('playing-pulse', isBgPlaying);
+      bgTopBtn.innerHTML = svgIcon(isBgPlaying ? 'pause' : 'play', 14);
     }
 
     const disc = document.getElementById('detail-music-disc');
@@ -4017,6 +4083,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const statusTxt = document.getElementById('detail-music-status');
     const titleTxt = document.getElementById('detail-music-title');
     const activeChar = state.activeCharMusicId ? dbData.characters.find(c => c.id === state.activeCharMusicId) : null;
+    const viewingChar = state.selectedCharId ? dbData.characters.find(c => c.id === state.selectedCharId) : null;
+    const viewingHasCharMusic = Boolean(viewingChar && extractYoutubeId(viewingChar.charMusicUrl));
 
     if (disc) disc.classList.toggle('spinning', state.ytPlaying);
     if (playBtn) playBtn.innerHTML = svgIcon(state.ytPlaying ? 'pause' : 'play', 14);
@@ -4024,13 +4092,15 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     if (titleTxt) {
       if (state.musicMode === 'char' && activeChar) {
         titleTxt.textContent = activeChar.charMusicTitle || `Tiếng lòng · ${activeChar.name}`;
+      } else if (!bgVid && viewingHasCharMusic) {
+        titleTxt.textContent = viewingChar.charMusicTitle || `Tiếng lòng · ${viewingChar.name}`;
       } else {
         titleTxt.textContent = dbData.youtubeTitle || 'Nhạc nền dịu dàng';
       }
     }
 
     if (statusTxt) {
-      const hasAnyTrack = Boolean(bgVid || (state.musicMode === 'char' && state.ytVideoId));
+      const hasAnyTrack = Boolean(bgVid || viewingHasCharMusic || (state.musicMode === 'char' && state.ytVideoId));
       if (!hasAnyTrack) statusTxt.textContent = 'Chưa có nhạc';
       else if (state.ytPlaying) statusTxt.textContent = state.musicMode === 'char' ? 'Đang phát tiếng lòng' : 'Nhạc nền đang phát';
       else statusTxt.textContent = 'Tạm dừng';
@@ -6748,11 +6818,13 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   }
 
   function bindWorkspaceDynamicInputs() {
+    updateMusicWidgetUI();
     const volSlider = document.getElementById('detail-vol-slider');
     if (volSlider) {
       volSlider.oninput = () => {
         state.ytVolume = Number(volSlider.value);
         if (state.ytPlayer && typeof state.ytPlayer.setVolume === 'function') {
+          if (state.ytVolume > 0 && typeof state.ytPlayer.unMute === 'function') state.ytPlayer.unMute();
           state.ytPlayer.setVolume(state.ytVolume);
         }
       };
@@ -7261,6 +7333,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   document.getElementById('btn-toggle-sfx').onclick = () => {
     state.sfxEnabled = !state.sfxEnabled;
+    try { localStorage.setItem('vnm_sfx_enabled_v1', state.sfxEnabled ? '1' : '0'); } catch (_) {}
     if (state.sfxEnabled) SoundFX.click();
     showToast(state.sfxEnabled ? 'Đã bật hiệu ứng âm thanh' : 'Đã tắt hiệu ứng âm thanh');
     renderAll();
