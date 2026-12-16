@@ -2544,12 +2544,16 @@ img { max-width: 100%; display: block; }
     let ctx = null;
     function getCtx() {
       if (!state.sfxEnabled) return null;
-      if (!ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (AudioCtx) ctx = new AudioCtx();
+      try {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      } catch (_) {
+        return null;
       }
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
-      return ctx;
     }
     function tone(freq, dur = 0.08, type = 'sine', vol = 0.045, delay = 0) {
       const c = getCtx();
@@ -3030,22 +3034,29 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     return [];
   }
 
-  async function fbRequest(path, method = 'GET', bodyData = undefined) {
+  async function fbRequest(path, method = 'GET', bodyData = undefined, timeoutMs = 10000) {
     const cleanPath = path ? `/${path.replace(/^\/+/, '')}` : '';
     const url = `${FIREBASE_DB_URL}/vnm${cleanPath}.json`;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     const opts = { method, headers: {} };
+    if (controller) opts.signal = controller.signal;
     if (bodyData !== undefined) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(bodyData);
     }
-    const res = await fetch(url, opts);
-    if (res.status === 401 || res.status === 403) {
-      showToast('Firebase từ chối quyền ghi/đọc! Hãy kiểm tra lại tab Rules trên Firebase.');
-      throw new Error('Firebase permission denied');
+    try {
+      const res = await fetch(url, opts);
+      if (res.status === 401 || res.status === 403) {
+        showToast('Firebase từ chối quyền ghi/đọc! Hãy kiểm tra lại tab Rules trên Firebase.');
+        throw new Error('Firebase permission denied');
+      }
+      if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
+      if (method === 'DELETE') return null;
+      return await res.json();
+    } finally {
+      if (timer) clearTimeout(timer);
     }
-    if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
-    if (method === 'DELETE') return null;
-    return await res.json();
   }
 
   function fbPut(path, data) {
@@ -3280,43 +3291,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     await saveLocalCacheOnly();
   }
 
-  async function loadPersistedData() {
-    try {
-      idbInstance = await openIDB();
-      const saved = await new Promise((resolve, reject) => {
-        const tx = idbInstance.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      if (saved && typeof saved === 'object') {
-        dbData = Object.assign(structuredClone(DEFAULT_DATA), saved);
-      }
-    } catch (_) {
-      try {
-        const ls = localStorage.getItem(STATE_KEY);
-        if (ls) dbData = Object.assign(structuredClone(DEFAULT_DATA), JSON.parse(ls));
-      } catch (__) {}
-    }
-
-    ensureOwnerAccountRecord();
-
-    // Pull latest shared data from Firebase; if Firebase is empty, push initial seed up!
-    try {
-      const remote = await fbRequest('', 'GET');
-      if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
-        dbData = deserializeFirebaseSnapshot(remote);
-        ensureOwnerAccountRecord();
-        await saveLocalCacheOnly();
-      } else {
-        await fbRequest('', 'PUT', buildFullFirebasePayload(dbData));
-        await saveLocalCacheOnly();
-      }
-    } catch (err) {
-      console.warn('Initial Firebase sync fallback to local cache:', err);
-      await saveLocalCacheOnly();
-    }
-
+  function restoreSavedUserSession() {
     try {
       const granted = JSON.parse(localStorage.getItem('vnm_granted_hidden_v1') || '{}');
       if (granted && typeof granted === 'object') state.grantedHiddenChars = granted;
@@ -3338,6 +3313,70 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         localStorage.removeItem(SESSION_SIG_KEY);
       } catch (_) {}
     }
+  }
+
+  async function syncInitialFirebaseInBackground() {
+    try {
+      const remote = await fbRequest('', 'GET', undefined, 10000);
+      if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
+        _lastRemoteHash = sha256PureJs(JSON.stringify(remote));
+        const hadUserBefore = Boolean(getCurrentUser());
+        dbData = deserializeFirebaseSnapshot(remote);
+        ensureOwnerAccountRecord();
+        restoreSavedUserSession();
+        await saveLocalCacheOnly();
+        syncYouTubeFromData();
+        checkPrivateLinkParams();
+        if (state.enteredApp) {
+          const modalRoot = document.getElementById('modal-root');
+          const modalOpen = modalRoot && !modalRoot.classList.contains('hidden');
+          if (!hadUserBefore && getCurrentUser() && modalOpen) {
+            closeModal();
+          }
+          if (!modalOpen || (!hadUserBefore && getCurrentUser())) {
+            const ws = document.getElementById('workspace');
+            const prevScroll = ws ? ws.scrollTop : 0;
+            renderAll();
+            if (ws) ws.scrollTop = prevScroll;
+          }
+        }
+      } else {
+        await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 12000);
+        await saveLocalCacheOnly();
+      }
+    } catch (err) {
+      console.warn('Initial Firebase sync fallback to local cache:', err);
+      await saveLocalCacheOnly();
+    }
+  }
+
+  async function loadPersistedData() {
+    try {
+      idbInstance = await Promise.race([
+        openIDB(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('IDB timeout')), 1200))
+      ]);
+      const saved = await Promise.race([
+        new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('IDB read timeout')), 1200))
+      ]);
+      if (saved && typeof saved === 'object') {
+        dbData = Object.assign(structuredClone(DEFAULT_DATA), saved);
+      }
+    } catch (_) {
+      try {
+        const ls = localStorage.getItem(STATE_KEY);
+        if (ls) dbData = Object.assign(structuredClone(DEFAULT_DATA), JSON.parse(ls));
+      } catch (__) {}
+    }
+
+    ensureOwnerAccountRecord();
+    restoreSavedUserSession();
     syncYouTubeFromData();
   }
 
@@ -6882,8 +6921,15 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   // Static Controls Listeners
   document.getElementById('btn-enter-app').onclick = async () => {
-    SoundFX.chime();
-    if (bootReadyPromise) await bootReadyPromise;
+    try { SoundFX.chime(); } catch (_) {}
+    try {
+      if (bootReadyPromise) {
+        await Promise.race([
+          bootReadyPromise,
+          new Promise(resolve => setTimeout(resolve, 800))
+        ]);
+      }
+    } catch (_) {}
     enterDashboardImmediate();
   };
 
@@ -6960,9 +7006,12 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   // Boot
   (async function boot() {
     bootReadyPromise = loadPersistedData();
-    await bootReadyPromise;
+    try {
+      await bootReadyPromise;
+    } catch (_) {}
     checkPrivateLinkParams();
     renderAll();
+    syncInitialFirebaseInBackground();
   })();
 })();
 </script>
