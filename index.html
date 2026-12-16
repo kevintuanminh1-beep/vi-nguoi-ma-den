@@ -1225,6 +1225,41 @@ img { max-width: 100%; display: block; }
   text-shadow: 0 0 14px rgba(148, 178, 255, 0.24);
 }
 
+.multi-cat-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(8, 14, 32, 0.72);
+  border: 1px solid var(--border-soft);
+}
+
+.cat-select-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-sub);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-soft);
+  transition: all 0.18s ease;
+}
+
+.cat-select-chip:hover {
+  background: rgba(143, 166, 255, 0.12);
+  color: var(--text-main);
+}
+
+.cat-select-chip.selected {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(124, 140, 224, 0.55), rgba(94, 114, 212, 0.45));
+  border-color: rgba(186, 206, 255, 0.55);
+  box-shadow: 0 4px 12px rgba(74, 94, 194, 0.28);
+}
+
 /* RIGHT RAIL WIDGETS (IMAGE 2 INSPIRED - MINIMALIST) */
 .right-rail {
   display: flex;
@@ -2591,6 +2626,7 @@ img { max-width: 100%; display: block; }
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
+  const FIREBASE_DB_URL = 'https://vinguoimaden-4845a-default-rtdb.asia-southeast1.firebasedatabase.app';
   const DB_NAME = 'ViNguoiMaDenDB';
   const STORE_NAME = 'appStore';
   const STATE_KEY = 'mainState_v1';
@@ -2617,6 +2653,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         id: 'char_sample_1',
         name: 'Cố Tinh Thần',
         category: 'Hiện đại',
+        categories: ['Hiện đại', 'Ngọt sủng'],
         image: makeSampleArtworkSvg('TINH THAN', '#182b5c', '#5067b8'),
         loveQuote: 'Giữa muôn vạn ánh đèn phố thị, ánh sáng dịu dàng nhất vẫn là ánh mắt anh nhìn em.',
         plot: 'Anh là ánh đèn ấm áp nơi góc phố khuya luôn chờ đợi bước chân em trở về sau những ngày dài mệt nhoài. Dù thế giới ngoài kia có ồn ào đến đâu, chỉ cần em ngoảnh lại, anh vẫn ở đây.',
@@ -2637,6 +2674,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         id: 'char_sample_2',
         name: 'Lục Minh Nguyệt',
         category: 'Fantasy',
+        categories: ['Fantasy'],
         image: makeSampleArtworkSvg('MINH NGUYET', '#24235e', '#7c8ce0'),
         loveQuote: 'Tôi gửi lời thương vào dải ngân hà lấp lánh, mong người ghé ngang có thể nghe thấy.',
         plot: 'Người giữ gìn những dải ngân hà lấp lánh giữa đêm trường, chỉ trao chiếc chìa khóa khu vườn bí mật cho những ai tìm thấy lối vào từ ngôi nhà chung Discord.',
@@ -2686,7 +2724,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     enteredApp: false,
     currentNav: 'characters',
     selectedCharId: null,
-    activeCategory: 'Tất cả',
+    activeCategories: [],
     searchQuery: '',
     currentPage: 1,
     ownerMode: false,
@@ -2921,28 +2959,194 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     return isVerifiedOwnerAccount() && state.ownerMode;
   }
 
-  async function loadPersistedData() {
-    try {
-      idbInstance = await openIDB();
-      const saved = await new Promise((resolve, reject) => {
-        const tx = idbInstance.transaction(STORE_NAME, 'readonly');
-        const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      if (saved && typeof saved === 'object') {
-        dbData = Object.assign(structuredClone(DEFAULT_DATA), saved);
-      } else {
-        await savePersistedData();
-      }
-    } catch (_) {
-      try {
-        const ls = localStorage.getItem(STATE_KEY);
-        if (ls) dbData = Object.assign(structuredClone(DEFAULT_DATA), JSON.parse(ls));
-      } catch (__) {}
+  /* ==================== FIREBASE REALTIME DATABASE SYNC ==================== */
+  function safeFbKey(str) {
+    return String(str || '').replace(/[.#$/\[\]]/g, '_');
+  }
+
+  function toArraySafe(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) return val.filter(x => x !== null && x !== undefined);
+    if (typeof val === 'object') return Object.values(val).filter(x => x !== null && x !== undefined);
+    return [];
+  }
+
+  async function fbRequest(path, method = 'GET', bodyData = undefined) {
+    const cleanPath = path ? `/${path.replace(/^\/+/, '')}` : '';
+    const url = `${FIREBASE_DB_URL}/vnm${cleanPath}.json`;
+    const opts = { method, headers: {} };
+    if (bodyData !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(bodyData);
+    }
+    const res = await fetch(url, opts);
+    if (res.status === 401 || res.status === 403) {
+      showToast('Firebase từ chối quyền ghi/đọc! Hãy kiểm tra lại tab Rules trên Firebase.');
+      throw new Error('Firebase permission denied');
+    }
+    if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
+    if (method === 'DELETE') return null;
+    return await res.json();
+  }
+
+  function fbPut(path, data) {
+    return fbRequest(path, 'PUT', data).catch(err => {
+      console.warn('Firebase PUT warning:', path, err);
+    });
+  }
+
+  function fbDelete(path) {
+    return fbRequest(path, 'DELETE').catch(err => {
+      console.warn('Firebase DELETE warning:', path, err);
+    });
+  }
+
+  function getConfigPayload() {
+    return {
+      categories: dbData.categories,
+      guideText: dbData.guideText,
+      youtubeUrl: dbData.youtubeUrl,
+      youtubeTitle: dbData.youtubeTitle,
+      discordDefaultUrl: dbData.discordDefaultUrl
+    };
+  }
+
+  function serializeCharForFb(char) {
+    const copy = { ...char };
+    delete copy.unlockedUserIds;
+    return copy;
+  }
+
+  function serializeReplyForFb(rep) {
+    const likesMap = {};
+    toArraySafe(rep.likes).forEach(u => { likesMap[safeFbKey(u)] = true; });
+    const copy = { ...rep, likesMap };
+    delete copy.likes;
+    return copy;
+  }
+
+  function serializeCommentForFb(cmt) {
+    const likesMap = {};
+    toArraySafe(cmt.likes).forEach(u => { likesMap[safeFbKey(u)] = true; });
+    const repliesMap = {};
+    toArraySafe(cmt.replies).forEach(r => {
+      repliesMap[safeFbKey(r.id)] = serializeReplyForFb(r);
+    });
+    const copy = { ...cmt, likesMap, repliesMap };
+    delete copy.likes;
+    delete copy.replies;
+    return copy;
+  }
+
+  function deserializeFirebaseSnapshot(raw) {
+    const next = structuredClone(DEFAULT_DATA);
+    if (raw.config && typeof raw.config === 'object') {
+      if (raw.config.categories !== undefined) next.categories = toArraySafe(raw.config.categories);
+      if (typeof raw.config.guideText === 'string') next.guideText = raw.config.guideText;
+      if (typeof raw.config.youtubeUrl === 'string') next.youtubeUrl = raw.config.youtubeUrl;
+      if (typeof raw.config.youtubeTitle === 'string') next.youtubeTitle = raw.config.youtubeTitle;
+      if (typeof raw.config.discordDefaultUrl === 'string') next.discordDefaultUrl = raw.config.discordDefaultUrl;
     }
 
-    // Ensure Owner account record exists cleanly without exposing plaintext password
+    const unlocksRoot = (raw.unlocks && typeof raw.unlocks === 'object') ? raw.unlocks : {};
+    next.characters = toArraySafe(raw.characters).map(c => {
+      const charUnlocks = unlocksRoot[safeFbKey(c.id)] || {};
+      const uidSet = new Set([
+        ...Object.keys(charUnlocks).filter(k => charUnlocks[k]),
+        ...toArraySafe(c.unlockedUserIds)
+      ]);
+      const cats = c.categories ? toArraySafe(c.categories) : (c.category ? [c.category] : []);
+      return {
+        ...c,
+        categories: cats,
+        category: cats[0] || c.category || '',
+        unlockedUserIds: Array.from(uidSet)
+      };
+    }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    next.comments = toArraySafe(raw.comments).map(cmt => {
+      const likes = cmt.likesMap
+        ? Object.keys(cmt.likesMap).filter(k => cmt.likesMap[k])
+        : toArraySafe(cmt.likes);
+      const rawReps = cmt.repliesMap ? toArraySafe(cmt.repliesMap) : toArraySafe(cmt.replies);
+      const replies = rawReps.map(rep => ({
+        ...rep,
+        likes: rep.likesMap ? Object.keys(rep.likesMap).filter(k => rep.likesMap[k]) : toArraySafe(rep.likes)
+      })).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      return { ...cmt, likes, replies };
+    }).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    next.registeredUsers = toArraySafe(raw.registeredUsers)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+    next.verificationLogs = toArraySafe(raw.verificationLogs)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    next.supportRequests = toArraySafe(raw.supportRequests)
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    next.usedCodes = raw.usedCodes && typeof raw.usedCodes === 'object'
+      ? Object.keys(raw.usedCodes).filter(k => raw.usedCodes[k])
+      : [];
+
+    return next;
+  }
+
+  function buildFullFirebasePayload(data) {
+    const characters = {};
+    const unlocks = {};
+    toArraySafe(data.characters).forEach(c => {
+      characters[safeFbKey(c.id)] = serializeCharForFb(c);
+      toArraySafe(c.unlockedUserIds).forEach(u => {
+        if (!unlocks[safeFbKey(c.id)]) unlocks[safeFbKey(c.id)] = {};
+        unlocks[safeFbKey(c.id)][safeFbKey(u)] = true;
+      });
+    });
+
+    const comments = {};
+    toArraySafe(data.comments).forEach(cmt => {
+      comments[safeFbKey(cmt.id)] = serializeCommentForFb(cmt);
+    });
+
+    const registeredUsers = {};
+    toArraySafe(data.registeredUsers).forEach(u => {
+      registeredUsers[safeFbKey(u.id)] = u;
+    });
+
+    const verificationLogs = {};
+    toArraySafe(data.verificationLogs).forEach(l => {
+      verificationLogs[safeFbKey(l.id)] = l;
+    });
+
+    const supportRequests = {};
+    toArraySafe(data.supportRequests).forEach(s => {
+      supportRequests[safeFbKey(s.id)] = s;
+    });
+
+    const usedCodes = {};
+    toArraySafe(data.usedCodes).forEach(code => {
+      usedCodes[safeFbKey(code)] = true;
+    });
+
+    return {
+      config: {
+        categories: data.categories,
+        guideText: data.guideText,
+        youtubeUrl: data.youtubeUrl,
+        youtubeTitle: data.youtubeTitle,
+        discordDefaultUrl: data.discordDefaultUrl
+      },
+      characters,
+      unlocks,
+      comments,
+      registeredUsers,
+      verificationLogs,
+      supportRequests,
+      usedCodes
+    };
+  }
+
+  function ensureOwnerAccountRecord() {
     if (!Array.isArray(dbData.registeredUsers)) dbData.registeredUsers = [];
     let ownerRec = dbData.registeredUsers.find(u => isOwnerEmail(u.email));
     if (!ownerRec) {
@@ -2957,6 +3161,101 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       dbData.registeredUsers.unshift(ownerRec);
     } else {
       ownerRec.role = 'owner';
+    }
+    return ownerRec;
+  }
+
+  let _fbSyncPromise = null;
+  let _lastRemoteHash = '';
+  async function syncFromFirebase(shouldRender = false) {
+    if (_fbSyncPromise) return _fbSyncPromise;
+    _fbSyncPromise = (async () => {
+      try {
+        const remote = await fbRequest('', 'GET');
+        if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
+          const nextHash = sha256PureJs(JSON.stringify(remote));
+          const changed = nextHash !== _lastRemoteHash;
+          _lastRemoteHash = nextHash;
+          dbData = deserializeFirebaseSnapshot(remote);
+          ensureOwnerAccountRecord();
+          await saveLocalCacheOnly();
+          syncYouTubeFromData();
+          if (shouldRender && changed && state.enteredApp) {
+            const ws = document.getElementById('workspace');
+            const prevScroll = ws ? ws.scrollTop : 0;
+            renderAll();
+            if (ws) ws.scrollTop = prevScroll;
+          }
+          return true;
+        }
+      } catch (err) {
+        console.warn('Firebase sync error:', err);
+      }
+      return false;
+    })();
+    try {
+      return await _fbSyncPromise;
+    } finally {
+      _fbSyncPromise = null;
+    }
+  }
+
+  async function saveLocalCacheOnly() {
+    if (idbInstance) {
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = idbInstance.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(dbData, STATE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        return;
+      } catch (_) {}
+    }
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(dbData));
+    } catch (_) {}
+  }
+
+  async function savePersistedData() {
+    await saveLocalCacheOnly();
+  }
+
+  async function loadPersistedData() {
+    try {
+      idbInstance = await openIDB();
+      const saved = await new Promise((resolve, reject) => {
+        const tx = idbInstance.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      if (saved && typeof saved === 'object') {
+        dbData = Object.assign(structuredClone(DEFAULT_DATA), saved);
+      }
+    } catch (_) {
+      try {
+        const ls = localStorage.getItem(STATE_KEY);
+        if (ls) dbData = Object.assign(structuredClone(DEFAULT_DATA), JSON.parse(ls));
+      } catch (__) {}
+    }
+
+    ensureOwnerAccountRecord();
+
+    // Pull latest shared data from Firebase; if Firebase is empty, push initial seed up!
+    try {
+      const remote = await fbRequest('', 'GET');
+      if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
+        dbData = deserializeFirebaseSnapshot(remote);
+        ensureOwnerAccountRecord();
+        await saveLocalCacheOnly();
+      } else {
+        await fbRequest('', 'PUT', buildFullFirebasePayload(dbData));
+        await saveLocalCacheOnly();
+      }
+    } catch (err) {
+      console.warn('Initial Firebase sync fallback to local cache:', err);
+      await saveLocalCacheOnly();
     }
 
     try {
@@ -2981,23 +3280,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       } catch (_) {}
     }
     syncYouTubeFromData();
-  }
-
-  async function savePersistedData() {
-    if (idbInstance) {
-      try {
-        await new Promise((resolve, reject) => {
-          const tx = idbInstance.transaction(STORE_NAME, 'readwrite');
-          tx.objectStore(STORE_NAME).put(dbData, STATE_KEY);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-        return;
-      } catch (_) {}
-    }
-    try {
-      localStorage.setItem(STATE_KEY, JSON.stringify(dbData));
-    } catch (_) {}
   }
 
   function getCurrentUser() {
@@ -3077,6 +3359,17 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     if (isCharUnlockedForUser(char)) return false;
     if (state.grantedHiddenChars[char.id]) return false;
     return true;
+  }
+
+  function getCharCategories(char) {
+    if (!char) return [];
+    if (Array.isArray(char.categories) && char.categories.length) {
+      return char.categories.filter(Boolean);
+    }
+    if (char.category && typeof char.category === 'string') {
+      return char.category.split('·').map(s => s.trim()).filter(Boolean);
+    }
+    return [];
   }
 
   /* ==================== YOUTUBE MUSIC INTEGRATION ==================== */
@@ -3821,6 +4114,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         }
         current.name = val;
         SoundFX.chime();
+        await fbPut(`registeredUsers/${safeFbKey(current.id)}`, current);
         await savePersistedData();
         closeModal();
         showToast('Đã cập nhật tên tài khoản');
@@ -3928,6 +4222,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           return;
         }
 
+        submitBtn.disabled = true;
+        await syncFromFirebase(false);
+        submitBtn.disabled = false;
+
         if (authTab === 'register') {
           const accName = (document.getElementById('auth-name').value || '').trim();
           const pass2 = document.getElementById('auth-pass-confirm').value || '';
@@ -3972,6 +4270,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             }
             persistUserSession(ownerAcc);
             SoundFX.success();
+            await fbPut(`registeredUsers/${safeFbKey(ownerAcc.id)}`, ownerAcc);
             await savePersistedData();
             closeModal();
             showToast(`Chào mừng Chủ Web ${ownerAcc.name} đã trở lại!`);
@@ -4014,6 +4313,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           dbData.registeredUsers.push(newUser);
           persistUserSession(newUser);
           SoundFX.success();
+          await fbPut(`registeredUsers/${safeFbKey(newUser.id)}`, newUser);
           await savePersistedData();
           closeModal();
           showToast(`Đăng ký thành công! Chào mừng ${accName}`);
@@ -4049,6 +4349,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             }
             persistUserSession(ownerAcc);
             SoundFX.success();
+            await fbPut(`registeredUsers/${safeFbKey(ownerAcc.id)}`, ownerAcc);
             await savePersistedData();
             closeModal();
             showToast(`Đã đăng nhập quyền Chủ Web (${ownerAcc.name})`);
@@ -4074,6 +4375,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           clearAuthLockout();
           persistUserSession(userAcc);
           SoundFX.success();
+          await fbPut(`registeredUsers/${safeFbKey(userAcc.id)}`, userAcc);
           await savePersistedData();
           closeModal();
           showToast(`Chào mừng ${userAcc.name} quay lại!`);
@@ -4081,6 +4383,15 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           if (onDone) onDone();
         }
       };
+
+      modalRoot.querySelectorAll('#auth-name, #auth-email, #auth-pass, #auth-pass-confirm').forEach(inp => {
+        inp.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitBtn.click();
+          }
+        };
+      });
 
       setTimeout(() => {
         const firstInp = document.getElementById(authTab === 'register' ? 'auth-name' : 'auth-email');
@@ -4404,7 +4715,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           if (!file) return;
           try {
             showToast('Đang xử lý Ảnh 1 an toàn...');
-            const processed = await processUploadedImageSafe(file, 1400, 0.88);
+            const processed = await processUploadedImageSafe(file, 1200, 0.78);
             draft.heartImage = processed.dataUrl;
             saveDraft(draft);
             SoundFX.click();
@@ -4424,7 +4735,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           if (!file) return;
           try {
             showToast('Đang xử lý Ảnh 2 an toàn...');
-            const processed = await processUploadedImageSafe(file, 1400, 0.88);
+            const processed = await processUploadedImageSafe(file, 1200, 0.78);
             draft.commentImage = processed.dataUrl;
             saveDraft(draft);
             SoundFX.click();
@@ -4469,7 +4780,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             if (!char.unlockedUserIds.includes(user.id)) char.unlockedUserIds.push(user.id);
             if (!dbData.usedCodes.includes(draft.oneTimeCode)) dbData.usedCodes.push(draft.oneTimeCode);
 
-            dbData.verificationLogs.unshift({
+            const passLog = {
               id: uid('vlog'),
               userId: user.id,
               userName: user.name,
@@ -4482,17 +4793,23 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
               heartImage: draft.heartImage,
               commentImage: draft.commentImage,
               createdAt: Date.now()
-            });
+            };
+            dbData.verificationLogs.unshift(passLog);
 
             draft.step = 3;
             draft.lastResult = result;
             saveDraft(null);
+            await Promise.all([
+              fbPut(`unlocks/${safeFbKey(char.id)}/${safeFbKey(user.id)}`, true),
+              fbPut(`usedCodes/${safeFbKey(draft.oneTimeCode)}`, true),
+              fbPut(`verificationLogs/${safeFbKey(passLog.id)}`, passLog)
+            ]);
             await savePersistedData();
             renderStepModal();
             renderAll();
           } else {
             SoundFX.error();
-            dbData.verificationLogs.unshift({
+            const failLog = {
               id: uid('vlog'),
               userId: user.id,
               userName: user.name,
@@ -4505,11 +4822,13 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
               heartImage: draft.heartImage,
               commentImage: draft.commentImage,
               createdAt: Date.now()
-            });
+            };
+            dbData.verificationLogs.unshift(failLog);
             draft.step = 3;
             draft.lastResult = result;
             draft.supportShown = false;
             saveDraft(draft);
+            await fbPut(`verificationLogs/${safeFbKey(failLog.id)}`, failLog);
             await savePersistedData();
             renderStepModal();
             updateOwnerBadges();
@@ -4545,7 +4864,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           const noteEl = document.getElementById('v-support-note');
           const note = noteEl ? noteEl.value.trim() : '';
           SoundFX.chime();
-          dbData.supportRequests.unshift({
+          const supItem = {
             id: uid('sup'),
             userId: user.id,
             userName: user.name,
@@ -4559,8 +4878,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             note,
             status: 'pending',
             createdAt: Date.now()
-          });
+          };
+          dbData.supportRequests.unshift(supItem);
           saveDraft(null);
+          await fbPut(`supportRequests/${safeFbKey(supItem.id)}`, supItem);
           await savePersistedData();
           closeModal();
           showToast('Đã gửi yêu cầu hỗ trợ đến Palette. Vui lòng đợi tối đa 1 ngày nhé!');
@@ -4594,6 +4915,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const existing = editCharId ? dbData.characters.find(c => c.id === editCharId) : null;
     let uploadedImgData = existing ? existing.image : '';
     let generatedKey = existing ? existing.privateKey : genPrivateKey();
+    let selectedCats = existing ? [...getCharCategories(existing)] : (dbData.categories[0] ? [dbData.categories[0]] : []);
 
     const modalRoot = document.getElementById('modal-root');
     modalRoot.innerHTML = `
@@ -4608,17 +4930,18 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             <input type="text" id="ed-name" class="input-clean" placeholder="Nhập tên nhân vật..." value="${existing ? escapeHtml(existing.name) : ''}">
           </div>
 
-          <div class="modal-grid-2">
-            <div class="field-group">
-              <label class="field-label">Thể loại</label>
-              <select id="ed-category" class="input-clean">
-                ${dbData.categories.map(cat => `<option value="${escapeHtml(cat)}" ${existing && existing.category === cat ? 'selected' : ''}>${escapeHtml(cat)}</option>`).join('')}
-              </select>
+          <div class="field-group">
+            <label class="field-label">Thể loại (có thể bấm chọn nhiều thể loại cùng lúc)</label>
+            <div class="multi-cat-picker" id="ed-cats-picker"></div>
+            <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;">
+              <input type="text" id="ed-quick-cat-input" class="input-clean" style="flex:1;min-width:160px;padding:7px 11px;font-size:12px;" placeholder="Thêm nhanh thể loại mới...">
+              <button class="btn-soft" id="ed-quick-cat-add" type="button">${svgIcon('plus', 13)} <span>Thêm thể loại</span></button>
             </div>
-            <div class="field-group">
-              <label class="field-label">Dòng tag bắt buộc ở ảnh tim (AI duyệt ngầm)</label>
-              <input type="text" id="ed-keyword" class="input-clean" placeholder="Ví dụ: Yêu anh" value="${existing ? escapeHtml(existing.requiredKeyword || 'Yêu anh') : 'Yêu anh'}">
-            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label">Dòng tag bắt buộc ở ảnh tim (AI duyệt ngầm)</label>
+            <input type="text" id="ed-keyword" class="input-clean" placeholder="Ví dụ: Yêu anh" value="${existing ? escapeHtml(existing.requiredKeyword || 'Yêu anh') : 'Yêu anh'}">
           </div>
 
           <div class="field-group">
@@ -4707,6 +5030,57 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const previewImg = document.getElementById('ed-img-preview');
     const hiddenSelect = document.getElementById('ed-hidden-mode');
     const discordBox = document.getElementById('ed-discord-box');
+    const catsPickerEl = document.getElementById('ed-cats-picker');
+
+    function renderEditorCats() {
+      if (!catsPickerEl) return;
+      if (!dbData.categories.length) {
+        catsPickerEl.innerHTML = '<span style="font-size:12px;color:var(--text-dim);">Chưa có thể loại nào, hãy thêm ở ô bên dưới.</span>';
+        return;
+      }
+      catsPickerEl.innerHTML = dbData.categories.map(cat => {
+        const isSel = selectedCats.includes(cat);
+        return `
+          <button class="cat-select-chip ${isSel ? 'selected' : ''}" data-ed-cat="${escapeHtml(cat)}" type="button">
+            ${isSel ? svgIcon('check', 12) : ''}
+            <span>${escapeHtml(cat)}</span>
+          </button>
+        `;
+      }).join('');
+
+      catsPickerEl.querySelectorAll('[data-ed-cat]').forEach(btn => {
+        btn.onclick = () => {
+          SoundFX.click();
+          const c = btn.getAttribute('data-ed-cat');
+          const idx = selectedCats.indexOf(c);
+          if (idx >= 0) selectedCats.splice(idx, 1);
+          else selectedCats.push(c);
+          renderEditorCats();
+        };
+      });
+    }
+    renderEditorCats();
+
+    const quickCatInp = document.getElementById('ed-quick-cat-input');
+    const quickCatBtn = document.getElementById('ed-quick-cat-add');
+    const addQuickCat = async () => {
+      const val = (quickCatInp.value || '').trim();
+      if (!val) return;
+      SoundFX.click();
+      if (!dbData.categories.includes(val)) dbData.categories.push(val);
+      if (!selectedCats.includes(val)) selectedCats.push(val);
+      quickCatInp.value = '';
+      await fbPut('config', getConfigPayload());
+      await savePersistedData();
+      renderEditorCats();
+      renderAll();
+    };
+    if (quickCatBtn) quickCatBtn.onclick = addQuickCat;
+    if (quickCatInp) {
+      quickCatInp.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addQuickCat(); }
+      };
+    }
 
     imgUrlInput.oninput = () => {
       const url = imgUrlInput.value.trim();
@@ -4754,10 +5128,17 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         showToast('Link nhạc YouTube riêng của nhân vật chưa đúng định dạng');
         return;
       }
+      const finalCats = selectedCats.filter(c => dbData.categories.includes(c));
+      if (!finalCats.length) {
+        SoundFX.error();
+        showToast('Vui lòng chọn ít nhất 1 thể loại cho nhân vật');
+        return;
+      }
       const payload = {
         id: existing ? existing.id : uid('char'),
         name,
-        category: document.getElementById('ed-category').value || (dbData.categories[0] || 'Khác'),
+        category: finalCats[0],
+        categories: finalCats,
         image: uploadedImgData || makeSampleArtworkSvg(name.toUpperCase().slice(0, 14), '#192a5e', '#6f82db'),
         loveQuote: document.getElementById('ed-love-quote').value.trim(),
         plot: document.getElementById('ed-plot').value.trim() || 'Chưa có nội dung sơ lược.',
@@ -4784,6 +5165,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       if (isHidden) dbData.discordDefaultUrl = payload.discordUrl;
 
       SoundFX.success();
+      await fbPut(`characters/${safeFbKey(payload.id)}`, serializeCharForFb(payload));
+      if (isHidden) await fbPut('config', getConfigPayload());
       await savePersistedData();
       closeModal();
       renderAll();
@@ -4858,6 +5241,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       SoundFX.click();
       dbData.characters = dbData.characters.filter(c => c.id !== char.id);
       if (state.selectedCharId === char.id) state.selectedCharId = null;
+      await Promise.all([
+        fbDelete(`characters/${safeFbKey(char.id)}`),
+        fbDelete(`unlocks/${safeFbKey(char.id)}`)
+      ]);
       await savePersistedData();
       closeModal();
       showToast(`Đã xóa nhân vật "${char.name}"`);
@@ -4872,48 +5259,79 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       modalRoot.innerHTML = `
         <div class="modal-card">
           <div class="modal-head">
-            <h3 class="modal-title">${svgIcon('tag', 17)} <span>Quản lý thể loại</span></h3>
+            <h3 class="modal-title">${svgIcon('tag', 17)} <span>Quản lý thể loại (Thêm / Xóa)</span></h3>
             <button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>
           </div>
           <div class="modal-body">
+            <div class="notice-box notice-info">
+              Bạn có thể thêm nhiều thể loại mới (ngăn cách bằng dấu phẩy hoặc thêm từng cái) hoặc bấm dấu <strong>×</strong> để xóa bớt thể loại không dùng.
+            </div>
             <div style="display:flex;gap:8px;">
-              <input type="text" id="cat-new-input" class="input-clean" placeholder="Thêm thể loại mới...">
+              <input type="text" id="cat-new-input" class="input-clean" placeholder="Ví dụ: Thanh xuân, Học đường...">
               <button class="btn-primary" id="cat-add-btn" type="button">${svgIcon('plus', 15)} <span>Thêm</span></button>
             </div>
             <div class="cat-manage-list">
-              ${dbData.categories.map((c, idx) => `
+              ${dbData.categories.length ? dbData.categories.map((c, idx) => `
                 <span class="cat-chip-edit">
                   <span>${escapeHtml(c)}</span>
-                  <button data-del-cat="${idx}" style="color:var(--danger-soft);display:inline-flex;" type="button">${svgIcon('close', 13)}</button>
+                  <button data-del-cat="${idx}" title="Xóa thể loại này" style="color:var(--danger-soft);display:inline-flex;" type="button">${svgIcon('close', 13)}</button>
                 </span>
-              `).join('')}
+              `).join('') : '<span style="font-size:12.5px;color:var(--text-dim);">Chưa có thể loại nào.</span>'}
             </div>
           </div>
         </div>
       `;
       modalRoot.classList.remove('hidden');
 
-      document.getElementById('cat-add-btn').onclick = async () => {
-        const val = document.getElementById('cat-new-input').value.trim();
-        if (!val) return;
-        if (!dbData.categories.includes(val)) {
-          dbData.categories.push(val);
+      const catInp = document.getElementById('cat-new-input');
+      const handleAdd = async () => {
+        const raw = catInp.value.trim();
+        if (!raw) return;
+        const parts = raw.split(',').map(s => s.trim()).filter(Boolean);
+        let added = 0;
+        for (const val of parts) {
+          if (!dbData.categories.includes(val)) {
+            dbData.categories.push(val);
+            added++;
+          }
+        }
+        if (added > 0) {
           SoundFX.click();
+          await fbPut('config', getConfigPayload());
           await savePersistedData();
           renderCatBody();
           renderAll();
+        } else {
+          showToast('Thể loại này đã tồn tại');
         }
+      };
+
+      document.getElementById('cat-add-btn').onclick = handleAdd;
+      catInp.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); handleAdd(); }
       };
 
       modalRoot.querySelectorAll('[data-del-cat]').forEach(btn => {
         btn.onclick = async () => {
           const i = Number(btn.getAttribute('data-del-cat'));
-          if (dbData.categories.length <= 1) {
-            showToast('Cần giữ lại ít nhất 1 thể loại');
-            return;
-          }
+          const removed = dbData.categories[i];
           dbData.categories.splice(i, 1);
+          state.activeCategories = state.activeCategories.filter(c => c !== removed);
+          const touchedChars = [];
+          dbData.characters.forEach(ch => {
+            const before = getCharCategories(ch);
+            if (before.includes(removed)) {
+              const listCats = before.filter(c => c !== removed);
+              ch.categories = listCats;
+              ch.category = listCats[0] || '';
+              touchedChars.push(ch);
+            }
+          });
           SoundFX.click();
+          await Promise.all([
+            fbPut('config', getConfigPayload()),
+            ...touchedChars.map(ch => fbPut(`characters/${safeFbKey(ch.id)}`, serializeCharForFb(ch)))
+          ]);
           await savePersistedData();
           renderCatBody();
           renderAll();
@@ -4961,6 +5379,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       dbData.youtubeUrl = url;
       dbData.youtubeTitle = document.getElementById('yt-title-input').value.trim() || 'Nhạc nền dịu dàng';
       SoundFX.chime();
+      await fbPut('config', getConfigPayload());
       await savePersistedData();
       syncYouTubeFromData();
       closeModal();
@@ -4976,6 +5395,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         state.musicMode = 'none';
         if (state.ytPlayer && typeof state.ytPlayer.stopVideo === 'function') state.ytPlayer.stopVideo();
       }
+      await fbPut('config', getConfigPayload());
       await savePersistedData();
       closeModal();
       renderAll();
@@ -5000,7 +5420,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             <span class="overview-corner br">${svgIcon('sparkle', 15)}</span>
 
             <div style="text-align:center;margin-bottom:14px;">
-              <div style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">${escapeHtml(char.category)}</div>
+              <div style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">${escapeHtml(getCharCategories(char).join(' · ') || 'Chưa phân loại')}</div>
               <div style="font-family:var(--font-serif);font-size:26px;font-weight:600;letter-spacing:0.03em;color:#e9efff;text-shadow:0 0 16px rgba(148,178,255,0.26);">${escapeHtml(char.name)}</div>
               ${char.loveQuote ? `<div style="font-family:var(--font-serif);font-style:italic;font-size:15px;color:#c7d5f7;margin-top:4px;">"${escapeHtml(char.loveQuote)}"</div>` : ''}
             </div>
@@ -5043,13 +5463,23 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     let list = dbData.characters.filter(c => {
       if (archiveOnly) return isCharEffectivelyUnlocked(c, uidCur);
-      if (state.activeCategory !== 'Tất cả' && c.category !== state.activeCategory) return false;
-      if (query && !c.name.toLowerCase().includes(query) && !c.plot.toLowerCase().includes(query) && !(c.loveQuote || '').toLowerCase().includes(query)) return false;
+      const charCats = getCharCategories(c);
+      if (state.activeCategories.length > 0) {
+        if (!state.activeCategories.some(sel => charCats.includes(sel))) return false;
+      }
+      if (query && !c.name.toLowerCase().includes(query) && !c.plot.toLowerCase().includes(query) && !(c.loveQuote || '').toLowerCase().includes(query) && !charCats.join(' ').toLowerCase().includes(query)) return false;
       return true;
     });
 
     const draft = loadDraft();
     const draftChar = draft ? dbData.characters.find(c => c.id === draft.charId) : null;
+
+    const formatCardCats = (char) => {
+      const arr = getCharCategories(char);
+      if (!arr.length) return 'Chưa phân loại';
+      if (arr.length <= 2) return arr.join(' · ');
+      return `${arr.slice(0, 2).join(' · ')} +${arr.length - 2}`;
+    };
 
     const cardsHtml = list.length ? list.map(char => {
       const unlocked = isCharEffectivelyUnlocked(char, uidCur);
@@ -5060,7 +5490,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         <article class="char-card" data-open-char="${escapeHtml(char.id)}">
           <div class="char-thumb-wrap">
             <img src="${escapeHtml(char.image)}" alt="${escapeHtml(char.name)}" loading="lazy">
-            <span class="char-badge-top">${escapeHtml(char.category)}</span>
+            <span class="char-badge-top">${escapeHtml(formatCardCats(char))}</span>
             ${char.isFixMode
               ? `<span class="char-badge-status badge-fix-char">${svgIcon('lock', 11)} Đang Fix</span>`
               : (unlocked
@@ -5110,7 +5540,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         <article class="char-card" data-open-char="${escapeHtml(char.id)}">
           <div class="char-thumb-wrap">
             <img src="${escapeHtml(char.image)}" alt="${escapeHtml(char.name)}" loading="lazy">
-            <span class="char-badge-top">${escapeHtml(char.category)}</span>
+            <span class="char-badge-top">${escapeHtml(formatCardCats(char))}</span>
             ${char.isFixMode
               ? `<span class="char-badge-status badge-fix-char">${svgIcon('lock', 11)} Đang Fix</span>`
               : (unlocked
@@ -5180,7 +5610,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
         ${!archiveOnly ? `
           <div class="filter-row">
-            ${cats.map(cat => `<button class="cat-pill ${state.activeCategory === cat ? 'active' : ''}" data-filter-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)}</button>`).join('')}
+            ${cats.map(cat => {
+              const isAct = cat === 'Tất cả' ? state.activeCategories.length === 0 : state.activeCategories.includes(cat);
+              return `<button class="cat-pill ${isAct ? 'active' : ''}" data-filter-cat="${escapeHtml(cat)}" type="button">${escapeHtml(cat)}</button>`;
+            }).join('')}
           </div>
         ` : ''}
 
@@ -5298,7 +5731,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           <div class="img3-center-pills">
             <span class="img3-pill-badge">
               ${svgIcon(fixActive ? 'lock' : (unlocked ? 'unlock' : (hiddenActive ? 'discord' : 'sparkle')), 13)}
-              <span>${fixActive ? 'Đang bảo trì (Fix)' : (unlocked ? 'Đã mở vĩnh viễn' : (hiddenActive ? 'Nhân vật kín' : escapeHtml(char.category)))}</span>
+              <span>${fixActive ? 'Đang bảo trì (Fix)' : (unlocked ? 'Đã mở vĩnh viễn' : (hiddenActive ? 'Nhân vật kín' : escapeHtml(getCharCategories(char).join(' · ') || 'Người thương')))}</span>
             </span>
             <button class="img3-btn-return" id="btn-back-to-list" type="button">
               ${svgIcon('back', 14)}
@@ -5786,6 +6219,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         targetChar.isFixMode = (mVal === 'fix');
         if (!targetChar.privateKey) targetChar.privateKey = genPrivateKey();
         if (!targetChar.discordUrl) targetChar.discordUrl = 'https://discord.gg/6aS465u3s8';
+        await fbPut(`characters/${safeFbKey(targetChar.id)}`, serializeCharForFb(targetChar));
         await savePersistedData();
         showToast(
           mVal === 'fix'
@@ -5872,11 +6306,18 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    // Category filter pills
+    // Category filter pills (supports multi-select!)
     const catPill = target.closest('[data-filter-cat]');
     if (catPill) {
       SoundFX.click();
-      state.activeCategory = catPill.getAttribute('data-filter-cat');
+      const picked = catPill.getAttribute('data-filter-cat');
+      if (picked === 'Tất cả') {
+        state.activeCategories = [];
+      } else {
+        const idx = state.activeCategories.indexOf(picked);
+        if (idx >= 0) state.activeCategories.splice(idx, 1);
+        else state.activeCategories.push(picked);
+      }
       state.currentPage = 1;
       renderAll();
       return;
@@ -5975,7 +6416,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     // Submit main comment
     if (target.closest('#btn-submit-cmt')) {
       if (!getCurrentUser()) {
-        openUserRegisterModal(true);
+        openUserRegisterModal(false);
         return;
       }
       const btn = target.closest('#btn-submit-cmt');
@@ -5988,7 +6429,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         return;
       }
       const user = getCurrentUser();
-      dbData.comments.unshift({
+      const newCmt = {
         id: uid('cmt'),
         charId,
         userId: user.id,
@@ -5997,8 +6438,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         likes: [],
         createdAt: Date.now(),
         replies: []
-      });
+      };
+      dbData.comments.unshift(newCmt);
       SoundFX.chime();
+      await fbPut(`comments/${safeFbKey(newCmt.id)}`, serializeCommentForFb(newCmt));
       await savePersistedData();
       renderAll();
       return;
@@ -6007,14 +6450,20 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     // Like main comment
     const likeCmtBtn = target.closest('[data-like-cmt]');
     if (likeCmtBtn) {
-      if (!getCurrentUser()) { openUserRegisterModal(true); return; }
+      if (!getCurrentUser()) { openUserRegisterModal(false); return; }
       const cmtId = likeCmtBtn.getAttribute('data-like-cmt');
       const cmt = dbData.comments.find(c => c.id === cmtId);
       if (cmt) {
         if (!Array.isArray(cmt.likes)) cmt.likes = [];
         const idx = cmt.likes.indexOf(state.currentUserId);
-        if (idx >= 0) cmt.likes.splice(idx, 1);
-        else { cmt.likes.push(state.currentUserId); SoundFX.heart(); }
+        if (idx >= 0) {
+          cmt.likes.splice(idx, 1);
+          await fbDelete(`comments/${safeFbKey(cmt.id)}/likesMap/${safeFbKey(state.currentUserId)}`);
+        } else {
+          cmt.likes.push(state.currentUserId);
+          SoundFX.heart();
+          await fbPut(`comments/${safeFbKey(cmt.id)}/likesMap/${safeFbKey(state.currentUserId)}`, true);
+        }
         await savePersistedData();
         renderAll();
       }
@@ -6040,7 +6489,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     // Send reply
     const sendRepBtn = target.closest('[data-send-reply]');
     if (sendRepBtn) {
-      if (!getCurrentUser()) { openUserRegisterModal(true); return; }
+      if (!getCurrentUser()) { openUserRegisterModal(false); return; }
       const cmtId = sendRepBtn.getAttribute('data-send-reply');
       const inp = document.getElementById(`reply-input-${cmtId}`);
       const text = inp ? inp.value.trim() : '';
@@ -6049,15 +6498,17 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       if (cmt) {
         if (!Array.isArray(cmt.replies)) cmt.replies = [];
         const user = getCurrentUser();
-        cmt.replies.push({
+        const newRep = {
           id: uid('rep'),
           userId: user.id,
           authorName: user.name,
           text,
           likes: [],
           createdAt: Date.now()
-        });
+        };
+        cmt.replies.push(newRep);
         SoundFX.chime();
+        await fbPut(`comments/${safeFbKey(cmt.id)}/repliesMap/${safeFbKey(newRep.id)}`, serializeReplyForFb(newRep));
         await savePersistedData();
         renderAll();
       }
@@ -6067,15 +6518,21 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     // Like reply
     const likeRepBtn = target.closest('[data-like-reply]');
     if (likeRepBtn) {
-      if (!getCurrentUser()) { openUserRegisterModal(true); return; }
+      if (!getCurrentUser()) { openUserRegisterModal(false); return; }
       const [cmtId, repId] = likeRepBtn.getAttribute('data-like-reply').split('|');
       const cmt = dbData.comments.find(c => c.id === cmtId);
       const rep = cmt && Array.isArray(cmt.replies) ? cmt.replies.find(r => r.id === repId) : null;
       if (rep) {
         if (!Array.isArray(rep.likes)) rep.likes = [];
         const idx = rep.likes.indexOf(state.currentUserId);
-        if (idx >= 0) rep.likes.splice(idx, 1);
-        else { rep.likes.push(state.currentUserId); SoundFX.heart(); }
+        if (idx >= 0) {
+          rep.likes.splice(idx, 1);
+          await fbDelete(`comments/${safeFbKey(cmt.id)}/repliesMap/${safeFbKey(rep.id)}/likesMap/${safeFbKey(state.currentUserId)}`);
+        } else {
+          rep.likes.push(state.currentUserId);
+          SoundFX.heart();
+          await fbPut(`comments/${safeFbKey(cmt.id)}/repliesMap/${safeFbKey(rep.id)}/likesMap/${safeFbKey(state.currentUserId)}`, true);
+        }
         await savePersistedData();
         renderAll();
       }
@@ -6091,6 +6548,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       if (!isVerifiedOwnerActive() && targetCmt.userId !== state.currentUserId) return;
       SoundFX.click();
       dbData.comments = dbData.comments.filter(c => c.id !== cmtId);
+      await fbDelete(`comments/${safeFbKey(cmtId)}`);
       await savePersistedData();
       renderAll();
       return;
@@ -6111,6 +6569,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       SoundFX.click();
       const id = delVlogBtn.getAttribute('data-del-vlog');
       dbData.verificationLogs = dbData.verificationLogs.filter(v => v.id !== id);
+      await fbDelete(`verificationLogs/${safeFbKey(id)}`);
       await savePersistedData();
       renderAll();
       return;
@@ -6128,7 +6587,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           if (!Array.isArray(char.unlockedUserIds)) char.unlockedUserIds = [];
           if (!char.unlockedUserIds.includes(req.userId)) char.unlockedUserIds.push(req.userId);
         }
-        dbData.verificationLogs.unshift({
+        const supLog = {
           id: uid('vlog'),
           userId: req.userId,
           userName: req.userName,
@@ -6141,8 +6600,14 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           heartImage: req.heartImage || req.image || '',
           commentImage: req.commentImage || '',
           createdAt: Date.now()
-        });
+        };
+        dbData.verificationLogs.unshift(supLog);
         SoundFX.success();
+        await Promise.all([
+          fbPut(`supportRequests/${safeFbKey(req.id)}`, req),
+          fbPut(`unlocks/${safeFbKey(req.charId)}/${safeFbKey(req.userId)}`, true),
+          fbPut(`verificationLogs/${safeFbKey(supLog.id)}`, supLog)
+        ]);
         await savePersistedData();
         showToast(`Đã duyệt mở link cho ${req.userName}`);
         renderAll();
@@ -6156,7 +6621,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       SoundFX.click();
       const id = rejectSupBtn.getAttribute('data-reject-support');
       const req = dbData.supportRequests.find(s => s.id === id);
-      if (req) req.status = 'rejected';
+      if (req) {
+        req.status = 'rejected';
+        await fbPut(`supportRequests/${safeFbKey(req.id)}`, req);
+      }
       await savePersistedData();
       renderAll();
       return;
@@ -6168,14 +6636,18 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       SoundFX.click();
       const id = delSupBtn.getAttribute('data-del-support');
       dbData.supportRequests = dbData.supportRequests.filter(s => s.id !== id);
+      await fbDelete(`supportRequests/${safeFbKey(id)}`);
       await savePersistedData();
       renderAll();
     }
   });
 
+  let bootReadyPromise = null;
+
   // Static Controls Listeners
-  document.getElementById('btn-enter-app').onclick = () => {
+  document.getElementById('btn-enter-app').onclick = async () => {
     SoundFX.chime();
+    if (bootReadyPromise) await bootReadyPromise;
     enterDashboardImmediate();
   };
 
@@ -6231,9 +6703,28 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   window.addEventListener('hashchange', checkPrivateLinkParams);
 
+  // Background auto-sync every 25s (skipped when modal/reply open or typing so nothing is interrupted)
+  setInterval(() => {
+    const modalOpen = !document.getElementById('modal-root').classList.contains('hidden');
+    const replyOpen = Boolean(document.querySelector('.reply-box-inline:not(.hidden)'));
+    const activeEl = document.activeElement;
+    const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
+    if (state.enteredApp && !modalOpen && !replyOpen && !isTyping && !document.hidden) {
+      syncFromFirebase(true);
+    }
+  }, 25000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && state.enteredApp) {
+      const modalOpen = !document.getElementById('modal-root').classList.contains('hidden');
+      if (!modalOpen) syncFromFirebase(true);
+    }
+  });
+
   // Boot
   (async function boot() {
-    await loadPersistedData();
+    bootReadyPromise = loadPersistedData();
+    await bootReadyPromise;
     checkPrivateLinkParams();
     renderAll();
   })();
