@@ -6729,6 +6729,186 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     requestAnimationFrame(() => landing.classList.remove('fade-out'));
   }
 
+  async function openFirebaseDiagModal() {
+    const modalRoot = document.getElementById('modal-root');
+    const localChars = toArraySafe(dbData.characters);
+    const localKisses = localChars.reduce((sum, c) => sum + toArraySafe(c.unlockedUserIds).length, 0);
+    const localUsers = toArraySafe(dbData.registeredUsers).length;
+    const localCmts = toArraySafe(dbData.comments).length;
+
+    modalRoot.innerHTML = `
+      <div class="modal-card wide">
+        <div class="modal-head">
+          <h3 class="modal-title">${svgIcon('sparkle', 18)} <span>Chẩn đoán & Đồng bộ Firebase</span></h3>
+          <button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:12px;color:var(--text-dim);word-break:break-all;">
+            Đang chạy tại: <strong style="color:var(--text-sub);">${escapeHtml(window.location.href.split('#')[0])}</strong>
+          </div>
+          <div id="diag-status-box" class="notice-box notice-info">
+            Đang kiểm tra kết nối Đọc & Ghi tới Firebase...
+          </div>
+          <div class="modal-grid-2">
+            <div class="rail-card">
+              <div class="rail-title">Trên máy này (Local)</div>
+              <div style="font-size:12.5px;color:var(--text-sub);line-height:1.8;">
+                Nhân vật: <strong>${localChars.length}</strong><br>
+                Tổng lượt hôn: <strong>${localKisses}</strong><br>
+                Tài khoản: <strong>${localUsers}</strong><br>
+                Bình luận: <strong>${localCmts}</strong>
+              </div>
+            </div>
+            <div class="rail-card">
+              <div class="rail-title">Trên Server Firebase</div>
+              <div id="diag-remote-stats" style="font-size:12.5px;color:var(--text-sub);line-height:1.8;">
+                Đang tải dữ liệu từ server...
+              </div>
+            </div>
+          </div>
+          <div id="diag-push-log" class="notice-box notice-info hidden" style="max-height:160px;overflow-y:auto;font-family:var(--font-mono);font-size:11.5px;"></div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+            <button class="btn-soft" data-action="close-modal" type="button">Đóng</button>
+            <button class="btn-primary" id="btn-diag-push-now" type="button">${svgIcon('sparkle', 15)} <span>Ép đẩy toàn bộ từ máy này lên Firebase</span></button>
+          </div>
+        </div>
+      </div>
+    `;
+    modalRoot.classList.remove('hidden');
+
+    const statusEl = document.getElementById('diag-status-box');
+    const remoteEl = document.getElementById('diag-remote-stats');
+    const logEl = document.getElementById('diag-push-log');
+    const pushBtn = document.getElementById('btn-diag-push-now');
+
+    let readOk = false;
+    let writeOk = false;
+    let errDetail = '';
+
+    try {
+      const pingUrl = `${FIREBASE_DB_URL}/vnm/_diag_ping.json`;
+      const rGet = await fetch(`${FIREBASE_DB_URL}/vnm/config.json`);
+      if (!rGet.ok) throw new Error(`Lỗi ĐỌC HTTP ${rGet.status} (Kiểm tra Firebase Rules .read)`);
+      readOk = true;
+
+      const rPut = await fetch(pingUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ t: Date.now() })
+      });
+      if (!rPut.ok) throw new Error(`Lỗi GHI HTTP ${rPut.status} (Firebase Rules .write đang bị khóa!)`);
+      writeOk = true;
+      fetch(pingUrl, { method: 'DELETE' }).catch(() => {});
+    } catch (err) {
+      errDetail = err.message || 'Lỗi kết nối mạng';
+    }
+
+    if (readOk && writeOk) {
+      statusEl.className = 'notice-box notice-success';
+      statusEl.innerHTML = '<strong>Kết nối ĐỌC & GHI Firebase đều hoạt động bình thường (200 OK)!</strong>';
+    } else {
+      statusEl.className = 'notice-box notice-error';
+      statusEl.innerHTML = `<strong>Phát hiện lỗi kết nối Firebase:</strong> ${escapeHtml(errDetail)}<br>
+      <span style="font-size:12px;">Nếu báo 401/403: Hãy vào Firebase Console -> Realtime Database -> Tab <strong>Rules</strong> -> đặt <code>".read": true, ".write": true</code> rồi bấm <strong>Publish</strong>.</span>`;
+    }
+
+    try {
+      const remote = await fbRequest('', 'GET', undefined, 30000);
+      if (remote && typeof remote === 'object') {
+        const parsed = deserializeFirebaseSnapshot(remote);
+        const rChars = toArraySafe(parsed.characters);
+        const rKisses = rChars.reduce((s, c) => s + toArraySafe(c.unlockedUserIds).length, 0);
+        const sizeKb = Math.round(JSON.stringify(remote).length / 1024);
+        remoteEl.innerHTML = `
+          Nhân vật: <strong>${rChars.length}</strong><br>
+          Tổng lượt hôn: <strong>${rKisses}</strong><br>
+          Tài khoản: <strong>${toArraySafe(parsed.registeredUsers).length}</strong><br>
+          Bình luận: <strong>${toArraySafe(parsed.comments).length}</strong><br>
+          Dung lượng DB: <strong>${sizeKb} KB</strong>
+        `;
+      } else {
+        remoteEl.innerHTML = 'Firebase hiện đang trống (null).';
+      }
+    } catch (err) {
+      remoteEl.innerHTML = `<span style="color:var(--danger-soft);">Không tải được: ${escapeHtml(err.message)}</span>`;
+    }
+
+    pushBtn.onclick = async () => {
+      pushBtn.disabled = true;
+      logEl.classList.remove('hidden');
+      const addLog = (line) => {
+        logEl.innerHTML += `<div>${escapeHtml(line)}</div>`;
+        logEl.scrollTop = logEl.scrollHeight;
+      };
+      logEl.innerHTML = '';
+
+      try {
+        addLog('1. Đang đẩy config...');
+        await fbRequest('config', 'PUT', getConfigPayload(), 25000);
+
+        const chars = toArraySafe(dbData.characters);
+        for (let i = 0; i < chars.length; i++) {
+          const c = chars[i];
+          addLog(`2. Đẩy nhân vật (${i + 1}/${chars.length}): ${c.name}...`);
+          await fbRequest(`characters/${safeFbKey(c.id)}`, 'PUT', serializeCharForFb(c), 25000);
+          const uids = toArraySafe(c.unlockedUserIds);
+          if (uids.length > 0) {
+            const uMap = {};
+            uids.forEach(u => { uMap[safeFbKey(u)] = true; });
+            await fbRequest(`unlocks/${safeFbKey(c.id)}`, 'PATCH', uMap, 25000);
+          }
+        }
+
+        const users = toArraySafe(dbData.registeredUsers);
+        addLog(`3. Đang đẩy ${users.length} tài khoản...`);
+        for (const u of users) {
+          await fbRequest(`registeredUsers/${safeFbKey(u.id)}`, 'PUT', u, 25000);
+        }
+
+        const cmts = toArraySafe(dbData.comments);
+        addLog(`4. Đang đẩy ${cmts.length} bình luận...`);
+        for (const cmt of cmts) {
+          await fbRequest(`comments/${safeFbKey(cmt.id)}`, 'PUT', serializeCommentForFb(cmt), 25000);
+        }
+
+        const logs = toArraySafe(dbData.verificationLogs);
+        addLog(`5. Đang nén & đẩy ${logs.length} lịch sử duyệt...`);
+        for (const l of logs) {
+          const cleanLog = { ...l };
+          if (cleanLog.heartImage && cleanLog.heartImage.length > 140000) cleanLog.heartImage = await shrinkDataUrlForLog(cleanLog.heartImage, 420, 0.5);
+          if (cleanLog.commentImage && cleanLog.commentImage.length > 140000) cleanLog.commentImage = await shrinkDataUrlForLog(cleanLog.commentImage, 420, 0.5);
+          await fbRequest(`verificationLogs/${safeFbKey(cleanLog.id)}`, 'PUT', cleanLog, 25000);
+        }
+
+        const sups = toArraySafe(dbData.supportRequests);
+        addLog(`6. Đang nén & đẩy ${sups.length} yêu cầu hỗ trợ...`);
+        for (const s of sups) {
+          const cleanSup = { ...s };
+          if (cleanSup.heartImage && cleanSup.heartImage.length > 140000) cleanSup.heartImage = await shrinkDataUrlForLog(cleanSup.heartImage, 420, 0.5);
+          if (cleanSup.commentImage && cleanSup.commentImage.length > 140000) cleanSup.commentImage = await shrinkDataUrlForLog(cleanSup.commentImage, 420, 0.5);
+          await fbRequest(`supportRequests/${safeFbKey(cleanSup.id)}`, 'PUT', cleanSup, 25000);
+        }
+
+        if (toArraySafe(dbData.usedCodes).length > 0) {
+          const cMap = {};
+          toArraySafe(dbData.usedCodes).forEach(code => { cMap[safeFbKey(code)] = true; });
+          await fbRequest('usedCodes', 'PATCH', cMap, 25000);
+        }
+
+        savePendingOps([]);
+        setPendingSync(false);
+        addLog('HOÀN TẤT! Đã đẩy sạch sẽ toàn bộ lên Firebase.');
+        SoundFX.success();
+        showToast('Đã đồng bộ toàn bộ lên Firebase thành công!');
+      } catch (err) {
+        addLog(`LỖI DỪNG LẠI: ${err.message || err}`);
+        SoundFX.error();
+      } finally {
+        pushBtn.disabled = false;
+      }
+    };
+  }
+
   /* ==================== GLOBAL EVENT DELEGATION ==================== */
   document.addEventListener('click', async (e) => {
     const target = e.target;
@@ -6871,7 +7051,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     if (target.closest('#btn-force-fb-push')) {
       if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
-      await pushAllLocalToFirebaseChunked(true);
+      openFirebaseDiagModal();
       return;
     }
     if (target.closest('#btn-create-char')) {
