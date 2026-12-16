@@ -6170,8 +6170,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
               ` : ''}
             </h3>
             <p class="char-card-quote">${escapeHtml(char.loveQuote || char.plot)}</p>
-            <div class="char-card-meta">
-              <span class="love-stat-mini">${svgIcon('heartFilled', 11)} <span class="love-stat-text">${loveCount} đã hôn ${escapeHtml(char.name)}</span></span>
+            <div class="char-card-meta" style="justify-content:flex-end;">
               <span style="color:var(--accent-bright);font-weight:500;flex-shrink:0;white-space:nowrap;">Xem chi tiết</span>
             </div>
           </div>
@@ -6378,11 +6377,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           </div>
 
           ${char.loveQuote ? `<p class="char-love-quote-detail">"${escapeHtml(char.loveQuote)}"</p>` : ''}
-
-          <div class="char-love-counter">
-            ${svgIcon('heartFilled', 12)}
-            <span><strong>${loveCount}</strong> đã hôn <strong>${escapeHtml(char.name)}</strong></span>
-          </div>
 
           <h2 class="char-detail-name">${escapeHtml(char.name)}</h2>
 
