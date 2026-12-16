@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -966,15 +965,26 @@ img { max-width: 100%; display: block; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: 11px;
   color: var(--text-dim);
 }
 
 .love-stat-mini {
+  flex: 1;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   color: var(--rose-soft);
+  font-size: 11px;
+}
+
+.love-stat-mini .love-stat-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pagination-bar {
@@ -1516,15 +1526,43 @@ img { max-width: 100%; display: block; }
 }
 
 .char-love-counter {
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: #f3b5cc;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(242, 141, 178, 0.1);
-  border: 1px solid rgba(242, 141, 178, 0.24);
-  padding: 5px 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: rgba(242, 141, 178, 0.09);
+  border: 1px solid rgba(242, 141, 178, 0.22);
+  padding: 4px 12px;
   border-radius: 999px;
+  max-width: 100%;
+  line-height: 1.4;
+}
+
+.bg-verify-banner {
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border-soft);
+  background: rgba(16, 28, 64, 0.92);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.bg-verify-banner.success {
+  background: rgba(28, 74, 68, 0.9);
+  border-bottom-color: rgba(125, 226, 196, 0.35);
+  color: #d6fff2;
+}
+
+.bg-verify-banner.error {
+  background: rgba(82, 32, 46, 0.9);
+  border-bottom-color: rgba(242, 141, 150, 0.35);
+  color: #ffd6da;
 }
 
 .char-detail-name {
@@ -2409,6 +2447,7 @@ img { max-width: 100%; display: block; }
         </div>
       </header>
 
+      <div id="bg-verify-banner" class="bg-verify-banner hidden"></div>
       <div class="workspace-scroll" id="workspace"></div>
     </div>
   </div>
@@ -2601,12 +2640,12 @@ img { max-width: 100%; display: block; }
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   }
 
-  function showToast(msg) {
+  function showToast(msg, duration = 2800) {
     const el = document.getElementById('toast-banner');
     el.innerHTML = `${svgIcon('sparkle', 15)} <span>${escapeHtml(msg)}</span>`;
     el.classList.add('show');
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    showToast._t = setTimeout(() => el.classList.remove('show'), duration);
   }
 
   function makeSampleArtworkSvg(title, c1, c2) {
@@ -2740,7 +2779,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     musicMode: 'none', // 'none' | 'bg' | 'char'
     activeCharMusicId: null,
     pendingAutoPlay: false,
-    ownerVerified: false
+    ownerVerified: false,
+    openVerifyModalCharId: null,
+    activeVerification: null, // { charId, charName, pct, label }
+    lastVerifyOutcome: null   // { charId, charName, approved, ts }
   };
 
   let idbInstance = null;
@@ -3855,109 +3897,105 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     return tesseractWorkerPromise;
   }
 
-  function detectFacebookCommentBarVisual(imgEl) {
-    const w = 240;
-    const scale = w / Math.max(1, imgEl.naturalWidth || imgEl.width);
-    const h = Math.max(120, Math.round((imgEl.naturalHeight || imgEl.height) * scale));
+  function makeBottomCropCanvas(imgEl, invert = false) {
+    const origW = imgEl.naturalWidth || imgEl.width;
+    const origH = imgEl.naturalHeight || imgEl.height;
+    const cropY = Math.floor(origH * 0.62);
+    const cropH = Math.max(40, origH - cropY);
+    const targetW = Math.min(1500, Math.max(900, Math.round(origW * 1.8)));
+    const scale = targetW / Math.max(1, origW);
+    const targetH = Math.max(40, Math.round(cropH * scale));
     const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(imgEl, 0, 0, w, h);
-    const data = ctx.getImageData(0, 0, w, h).data;
-
-    const startY = Math.floor(h * 0.45);
-    const endY = h - 6;
-    const xStart = Math.floor(w * 0.34);
-    const xEnd = Math.floor(w * 0.66);
-    const span = Math.max(1, xEnd - xStart);
-
-    let uniformBarRows = 0;
-    let surroundingTextRows = 0;
-
-    for (let y = startY; y < endY; y++) {
-      let lumSum = 0;
-      let satSum = 0;
-      let edgeDiffs = 0;
-      let prevLum = -1;
-
-      for (let x = xStart; x < xEnd; x++) {
-        const idx = (y * w + x) * 4;
-        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const sat = Math.max(r, g, b) - Math.min(r, g, b);
-        lumSum += lum;
-        satSum += sat;
-        if (prevLum >= 0 && Math.abs(lum - prevLum) > 16) edgeDiffs++;
-        prevLum = lum;
-      }
-
-      const avgLum = lumSum / span;
-      const avgSat = satSum / span;
-      // Light mode FB pill (#f0f2f5), Dark mode FB pill (#3a3b3c / #242526), tolerant for Night Shift
-      const isPillSurface = avgSat < 38 && ((avgLum > 220 && avgLum < 252) || (avgLum >= 26 && avgLum <= 98));
-
-      if (isPillSurface && edgeDiffs <= 8) {
-        uniformBarRows++;
-      } else if (edgeDiffs >= 5) {
-        surroundingTextRows++;
-      }
+    c.width = targetW;
+    c.height = targetH;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(imgEl, 0, cropY, origW, cropH, 0, 0, targetW, targetH);
+    const imgData = ctx.getImageData(0, 0, targetW, targetH);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      if (invert) lum = 255 - lum;
+      lum = Math.min(255, Math.max(0, (lum - 128) * 1.65 + 128));
+      d[i] = d[i + 1] = d[i + 2] = lum;
     }
-
-    return uniformBarRows >= 6 && surroundingTextRows >= 4;
+    ctx.putImageData(imgData, 0, 0);
+    return c;
   }
 
-  function detectFacebookUiInText(rawText, normText) {
-    const raw = rawText || '';
-    const norm = normText || '';
+  function detectFacebookUiInText(rawText, normText, confessionText = '') {
+    let raw = rawText || '';
+    let norm = normText || '';
 
-    const exactPhrases = [
+    // Strip user's own confession text so writing FB placeholder words inside confession cannot spoof FB UI
+    const confNorm = normalizeTextForAI(confessionText);
+    if (confNorm.length >= 6) {
+      norm = norm.split(confNorm).join(' ');
+    }
+
+    const fbOnlyPhrases = [
       'binh luan duoi ten',
       'viet binh luan',
       'binh luan voi tu cach',
       'tra loi duoi ten',
-      'them binh luan',
       'binh luan cong khai',
       'phu hop nhat',
       'tat ca binh luan',
+      'binh luan moi nhat',
       'xem them binh luan',
       'comment as',
       'write a comment',
       'write a public comment',
       'reply as',
-      'add a comment',
       'most relevant',
       'all comments',
       'newest comments',
       'view more comments',
       'comentar como',
       'escribe un comentario',
+      'mas relevantes',
+      'todos los comentarios',
       'commenter en tant que',
       'ecrire un commentaire',
+      'les plus pertinents',
       'tulis komentar',
       'komentari sebagai',
+      'paling relevan',
+      'semua komentar',
       'kommentieren als',
+      'schreibe einen kommentar',
       'commenta come',
       'scrivi un commento'
     ];
 
-    for (const p of exactPhrases) {
+    for (const p of fbOnlyPhrases) {
       if (norm.includes(p)) return true;
     }
 
-    // Fuzzy Vietnamese & English comment box / action bar fallback (tolerates slight OCR typos)
-    if (norm.includes('binh luan') && (norm.includes('duoi') || norm.includes('ten') || norm.includes('viet') || norm.includes('cong khai') || norm.includes('tu cach') || norm.includes('moi nhat'))) {
-      return true;
-    }
-    if (norm.includes('duoi ten') || norm.includes('viet binh')) return true;
-    if (norm.includes('comment') && (norm.includes('write') || norm.includes('public') || norm.includes('relevant') || /\bcomment\s+as\b/.test(norm))) {
-      return true;
-    }
-    if (norm.includes('thich') && (norm.includes('tra loi') || norm.includes('phan hoi'))) return true;
-    if (/\blike\b/.test(norm) && /\breply\b/.test(norm)) return true;
+    // Strict Facebook-only fuzzy patterns (handles OCR typos on muted grey placeholder text)
+    const fbRegexes = [
+      /\bbinh\s*l[uư][aăo]n\s*d[uư][oơ0][i1l]\s*t[eê]n\b/,
+      /\bbinh\s*l[uư][aăo]n\s*d[uư][oơ0][i1l]\b/,
+      /\bd[uư][oơ0][i1l]\s*t[eê]n\b/,
+      /\bv[i1l]et\s*binh\s*l[uư][aăo]n\b/,
+      /\bbinh\s*l[uư][aăo]n\s*v[oơ]i\s*t[uư]\s*c[aá]ch\b/,
+      /\btra\s*l[oơ]i\s*d[uư][oơ0][i1l]\s*t[eê]n\b/,
+      /\bphu\s*h[oơ]p\s*nh[aâ]t\b/,
+      /\btat\s*ca\s*binh\s*l[uư][aăo]n\b/,
+      /\bxem\s*th[eê]m\s*binh\s*l[uư][aăo]n\b/,
+      /\bbinh\s*l[uư][aăo]n\s*c[oô]ng\s*kh[aá]i\b/,
+      /\bcomment\s+as\b/,
+      /\bwrite\s+a\s+(?:public\s+)?comment\b/,
+      /\breply\s+as\b/,
+      /\bmost\s+relevant\b/,
+      /\ball\s+comments\b/
+    ];
 
-    // Other common Facebook UI scripts (Chinese, Japanese, Korean, Thai)
-    if (/评论|留言|寫留言|写评论|コメント|返信|댓글|답글|ความคิดเห็น|ถูกใจ|ตอบกลับ/u.test(raw)) return true;
+    if (fbRegexes.some(rx => rx.test(norm))) return true;
+
+    // Non-Latin Facebook UI markers (Chinese, Japanese, Korean, Thai)
+    if (/以.{0,12}身份评论|以.{0,12}身分留言|写公开评论|寫公開留言|としてコメント|最も関連性の高い|님으로 댓글|가장 관련성 높은|แสดงความคิดเห็นในชื่อ|เกี่ยวข้องมากที่สุด/u.test(raw)) {
+      return true;
+    }
 
     return false;
   }
@@ -3981,7 +4019,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     };
   }
 
-  async function runTwoImageAiVerification({ heartImageDataUrl, commentImageDataUrl, requiredKeyword, oneTimeCode }, onProgress) {
+  async function runTwoImageAiVerification({ heartImageDataUrl, commentImageDataUrl, requiredKeyword, oneTimeCode, confessionText = '' }, onProgress) {
     const heartImg = await loadHtmlImage(heartImageDataUrl);
     const commentImg = await loadHtmlImage(commentImageDataUrl);
 
@@ -4029,7 +4067,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
 
     // 1. Verify Ảnh 1 (Silent Tag Check ONLY - never reveal exact tag phrase)
-    const heartOcr = await extractSmartOcrText(worker, heartImg, heartVisual, 26, 34, onProgress, 'Ảnh 1 (Thả tim)');
+    const heartOcr = await extractSmartOcrText(worker, heartImg, heartVisual, 26, 32, onProgress, 'Ảnh 1 (Thả tim)');
     const heartReadable = heartOcr.norm.replace(/\s+/g, '').length;
     const hasSecretTag = checkKeywordInText(heartOcr.norm, requiredKeyword || 'Yêu anh');
 
@@ -4041,13 +4079,22 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       solutions.push('Ảnh 1: Kiểm tra xem bạn đã chụp đúng bài viết của nhân vật (đã thu gọn, thấy rõ tên Page, biểu tượng tim và dòng tag trên bài) và không dùng font chữ kiểu.');
     }
 
-    // 2. Verify Ảnh 2 (One-time code + Facebook comment UI across light/dark/all languages)
-    const cmtOcr = await extractSmartOcrText(worker, commentImg, commentVisual, 62, 34, onProgress, 'Ảnh 2 (Bình luận)');
+    // 2. Verify Ảnh 2 (One-time code + STRICT Facebook Comment UI check)
+    const cmtOcr = await extractSmartOcrText(worker, commentImg, commentVisual, 60, 24, onProgress, 'Ảnh 2 (Bình luận)');
     const cmtReadable = cmtOcr.norm.replace(/\s+/g, '').length;
-    const hasCode = checkOneTimeCodeInText(cmtOcr.raw, oneTimeCode);
-    const hasFbText = detectFacebookUiInText(cmtOcr.raw, cmtOcr.norm);
-    const hasFbVisualBar = detectFacebookCommentBarVisual(commentImg);
-    const hasValidFbInterface = hasFbText || (hasFbVisualBar && cmtReadable >= 14);
+    let hasCode = checkOneTimeCodeInText(cmtOcr.raw, oneTimeCode);
+    let hasValidFbInterface = detectFacebookUiInText(cmtOcr.raw, cmtOcr.norm, confessionText);
+
+    // Zoomed bottom-38% OCR pass specifically for faint grey Facebook comment placeholder ("Bình luận dưới tên..." / "Viết bình luận...")
+    if (!hasValidFbInterface && cmtReadable >= 6) {
+      onProgress(88, 'Ảnh 2: đang phóng đại kiểm tra thanh nhập bình luận Facebook...');
+      const b1 = await worker.recognize(makeBottomCropCanvas(commentImg, commentVisual.avgLum < 128));
+      const b2 = await worker.recognize(makeBottomCropCanvas(commentImg, !(commentVisual.avgLum < 128)));
+      const bottomRaw = `${(b1 && b1.data && b1.data.text) ? b1.data.text : ''}\n${(b2 && b2.data && b2.data.text) ? b2.data.text : ''}`;
+      const bottomNorm = normalizeTextForAI(bottomRaw);
+      if (!hasCode) hasCode = checkOneTimeCodeInText(bottomRaw, oneTimeCode);
+      hasValidFbInterface = detectFacebookUiInText(bottomRaw, bottomNorm, confessionText);
+    }
 
     if (cmtReadable < 8) {
       reasons.push('Ảnh 2 (Ảnh bình luận): Ảnh quá mờ hoặc dùng font chữ kiểu khiến AI không đọc được mã xác nhận và giao diện.');
@@ -4058,8 +4105,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         solutions.push(`Ảnh 2: Hãy sao chép chính xác mã "${oneTimeCode}" kèm lời tỏ tình đăng vào bình luận Facebook rồi chụp lại rõ nét.`);
       }
       if (!hasValidFbInterface) {
-        reasons.push('Ảnh 2 (Ảnh bình luận): Chưa xác nhận được giao diện bình luận Facebook (khung "Bình luận dưới tên..." / "Viết bình luận...").');
-        solutions.push('Ảnh 2: Vui lòng không cắt ảnh quá sát, hãy chụp thấy rõ khung bình luận Facebook bên dưới (hoặc nút Thích/Trả lời của bình luận).');
+        reasons.push('Ảnh 2 (Ảnh bình luận): Không phải giao diện bình luận Facebook hợp lệ (chưa thấy khung "Bình luận dưới tên..." / "Viết bình luận..." / "Phù hợp nhất").');
+        solutions.push('Ảnh 2: Hãy chụp nguyên màn hình phần bình luận trên Facebook (không cắt mất ô nhập bình luận "Bình luận dưới tên..." bên dưới hoặc tiêu đề "Phù hợp nhất").');
       }
     }
 
@@ -4403,12 +4450,188 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   }
 
   function closeModal() {
+    state.openVerifyModalCharId = null;
     document.getElementById('modal-root').classList.add('hidden');
     document.getElementById('modal-root').innerHTML = '';
   }
 
+  function updateBgVerifyBanner() {
+    const banner = document.getElementById('bg-verify-banner');
+    if (!banner) return;
+
+    if (state.activeVerification) {
+      const av = state.activeVerification;
+      // Only show top banner if user exited the modal while verification is still running
+      if (state.openVerifyModalCharId === av.charId) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.className = 'bg-verify-banner';
+      banner.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          ${svgIcon('sparkle', 15)}
+          <span>AI đang duyệt ảnh cho <strong>${escapeHtml(av.charName)}</strong>: ${escapeHtml(av.label)} (${av.pct}%)</span>
+        </div>
+        <button class="btn-soft" style="padding:5px 11px;font-size:11.5px;" data-start-verify="${escapeHtml(av.charId)}" type="button">Mở xem</button>
+      `;
+      return;
+    }
+
+    if (state.lastVerifyOutcome) {
+      const out = state.lastVerifyOutcome;
+      if (state.openVerifyModalCharId === out.charId) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.className = `bg-verify-banner ${out.approved ? 'success' : 'error'}`;
+      banner.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          ${svgIcon(out.approved ? 'check' : 'alert', 15)}
+          <span>${out.approved
+            ? `Duyệt thành công cho <strong>${escapeHtml(out.charName)}</strong>! Đã mở khóa link vĩnh viễn.`
+            : `Duyệt thất bại cho <strong>${escapeHtml(out.charName)}</strong>. Mở lại thủ tục để xem lý do nhé.`}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="btn-soft" style="padding:5px 11px;font-size:11.5px;" data-start-verify="${escapeHtml(out.charId)}" type="button">${out.approved ? 'Mở chi tiết' : 'Xem lý do'}</button>
+          <button class="icon-btn-circle" id="btn-dismiss-bg-banner" style="width:26px;height:26px;" type="button">${svgIcon('close', 13)}</button>
+        </div>
+      `;
+      const dismissBtn = document.getElementById('btn-dismiss-bg-banner');
+      if (dismissBtn) {
+        dismissBtn.onclick = () => {
+          state.lastVerifyOutcome = null;
+          updateBgVerifyBanner();
+        };
+      }
+      return;
+    }
+
+    banner.classList.add('hidden');
+  }
+
+  async function startBackgroundVerification(charId, draftSnapshot) {
+    if (state.activeVerification) {
+      showToast('Hệ thống đang duyệt một hồ sơ khác, vui lòng đợi vài giây nhé');
+      return;
+    }
+    const char = dbData.characters.find(c => c.id === charId);
+    const user = getCurrentUser();
+    if (!char || !user) return;
+
+    state.lastVerifyOutcome = null;
+    state.activeVerification = {
+      charId: char.id,
+      charName: char.name,
+      pct: 5,
+      label: 'Đang khởi tạo AI...'
+    };
+    updateBgVerifyBanner();
+    showToast('Đã gửi 2 ảnh cho AI duyệt. Bạn có thể thoát khung này, xong hệ thống sẽ báo kết quả!', 4000);
+
+    const updateProgressUI = (pct, label) => {
+      if (state.activeVerification) {
+        state.activeVerification.pct = pct;
+        state.activeVerification.label = label;
+      }
+      if (state.openVerifyModalCharId === char.id) {
+        const progBar = document.getElementById('v-ocr-bar');
+        const progTxt = document.getElementById('v-ocr-status');
+        if (progBar) progBar.style.width = `${pct}%`;
+        if (progTxt) progTxt.textContent = `${label} (${pct}%)`;
+      } else {
+        updateBgVerifyBanner();
+      }
+    };
+
+    try {
+      const result = await runTwoImageAiVerification({
+        heartImageDataUrl: draftSnapshot.heartImage,
+        commentImageDataUrl: draftSnapshot.commentImage,
+        requiredKeyword: char.requiredKeyword || 'Yêu anh',
+        oneTimeCode: draftSnapshot.oneTimeCode,
+        confessionText: draftSnapshot.confessionText || ''
+      }, updateProgressUI);
+
+      if (result.approved) {
+        SoundFX.success();
+        if (!Array.isArray(char.unlockedUserIds)) char.unlockedUserIds = [];
+        if (!char.unlockedUserIds.includes(user.id)) char.unlockedUserIds.push(user.id);
+        if (!dbData.usedCodes.includes(draftSnapshot.oneTimeCode)) dbData.usedCodes.push(draftSnapshot.oneTimeCode);
+
+        const passLog = {
+          id: uid('vlog'),
+          userId: user.id,
+          userName: user.name,
+          charId: char.id,
+          charName: char.name,
+          status: 'passed',
+          reason: 'Đã lấy được link thành công qua kiểm duyệt AI (2 ảnh)',
+          code: draftSnapshot.oneTimeCode,
+          confession: draftSnapshot.confessionText,
+          heartImage: draftSnapshot.heartImage,
+          commentImage: draftSnapshot.commentImage,
+          createdAt: Date.now()
+        };
+        dbData.verificationLogs.unshift(passLog);
+
+        const nextDraft = { ...draftSnapshot, step: 3, lastResult: result };
+        saveDraft(null);
+        await Promise.all([
+          fbPut(`unlocks/${safeFbKey(char.id)}/${safeFbKey(user.id)}`, true),
+          fbPut(`usedCodes/${safeFbKey(draftSnapshot.oneTimeCode)}`, true),
+          fbPut(`verificationLogs/${safeFbKey(passLog.id)}`, passLog)
+        ]);
+        await savePersistedData();
+
+        state.activeVerification = null;
+        state.lastVerifyOutcome = { charId: char.id, charName: char.name, approved: true, ts: Date.now() };
+        showToast(`Duyệt thành công! Đã mở khóa link vĩnh viễn cho ${char.name}`, 5500);
+        if (state.openVerifyModalCharId === char.id) {
+          openVerificationModal(char.id, nextDraft);
+        }
+        renderAll();
+      } else {
+        SoundFX.error();
+        const failLog = {
+          id: uid('vlog'),
+          userId: user.id,
+          userName: user.name,
+          charId: char.id,
+          charName: char.name,
+          status: 'failed',
+          reason: result.reasons.join(' | '),
+          code: draftSnapshot.oneTimeCode,
+          confession: draftSnapshot.confessionText,
+          heartImage: draftSnapshot.heartImage,
+          commentImage: draftSnapshot.commentImage,
+          createdAt: Date.now()
+        };
+        dbData.verificationLogs.unshift(failLog);
+        const failDraft = { ...draftSnapshot, step: 3, lastResult: result, supportShown: false };
+        saveDraft(failDraft);
+        await fbPut(`verificationLogs/${safeFbKey(failLog.id)}`, failLog);
+        await savePersistedData();
+
+        state.activeVerification = null;
+        state.lastVerifyOutcome = { charId: char.id, charName: char.name, approved: false, ts: Date.now() };
+        showToast(`Duyệt thất bại cho ${char.name}! Mở lại thủ tục để xem lý do nhé.`, 5500);
+        if (state.openVerifyModalCharId === char.id) {
+          openVerificationModal(char.id, failDraft);
+        } else {
+          updateOwnerBadges();
+          updateBgVerifyBanner();
+        }
+      }
+    } catch (_) {
+      state.activeVerification = null;
+      SoundFX.error();
+      showToast('Có lỗi xảy ra khi kiểm duyệt ảnh, vui lòng thử lại', 4500);
+      updateBgVerifyBanner();
+    }
+  }
+
   /* ==================== VERIFICATION FLOW MODAL (3 STEPS + SUPPORT) ==================== */
-  function openVerificationModal(charId) {
+  function openVerificationModal(charId, overrideDraft = null) {
     if (!getCurrentUser()) {
       openUserRegisterModal(false, () => openVerificationModal(charId));
       return;
@@ -4421,7 +4644,13 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    let draft = loadDraft();
+    state.openVerifyModalCharId = char.id;
+    if (state.lastVerifyOutcome && state.lastVerifyOutcome.charId === char.id && state.lastVerifyOutcome.approved && !overrideDraft) {
+      state.lastVerifyOutcome = null;
+    }
+    updateBgVerifyBanner();
+
+    let draft = overrideDraft || loadDraft();
     if (!draft || draft.charId !== char.id || draft.userId !== state.currentUserId) {
       draft = {
         charId: char.id,
@@ -4435,7 +4664,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         lastResult: null,
         supportShown: false
       };
-      saveDraft(draft);
+      if (!overrideDraft) saveDraft(draft);
     } else {
       draft.heartImage = draft.heartImage || '';
       draft.commentImage = draft.commentImage || '';
@@ -4536,17 +4765,24 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             </div>
           </div>
 
-          <div id="v-ocr-progress-wrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
-            <div id="v-ocr-status" style="font-size:12px;color:var(--accent-bright);">Đang chuẩn bị...</div>
-            <div class="progress-track"><div class="progress-fill" id="v-ocr-bar"></div></div>
-          </div>
+          ${(() => {
+            const isRunningThis = Boolean(state.activeVerification && state.activeVerification.charId === char.id);
+            const curPct = isRunningThis ? state.activeVerification.pct : 0;
+            const curLbl = isRunningThis ? `${state.activeVerification.label} (${curPct}%)` : 'Đang chuẩn bị...';
+            return `
+              <div id="v-ocr-progress-wrap" class="${isRunningThis ? '' : 'hidden'}" style="display:flex;flex-direction:column;gap:6px;">
+                <div id="v-ocr-status" style="font-size:12px;color:var(--accent-bright);">${escapeHtml(curLbl)}</div>
+                <div class="progress-track"><div class="progress-fill" id="v-ocr-bar" style="width:${curPct}%;"></div></div>
+              </div>
 
-          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:4px;">
-            <button class="btn-soft" id="v-btn-back-1" type="button">${svgIcon('back', 14)} <span>Xem lại bước 1</span></button>
-            <button class="btn-primary ${bothUploaded ? '' : 'hidden'}" id="v-btn-submit-ai" type="button">
-              ${svgIcon('sparkle', 15)} <span>Duyệt để gặp gỡ người thương</span>
-            </button>
-          </div>
+              <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:4px;">
+                <button class="btn-soft" id="v-btn-back-1" ${isRunningThis ? 'disabled' : ''} type="button">${svgIcon('back', 14)} <span>Xem lại bước 1</span></button>
+                <button class="btn-primary ${bothUploaded ? '' : 'hidden'}" id="v-btn-submit-ai" ${isRunningThis ? 'disabled' : ''} type="button">
+                  ${svgIcon('sparkle', 15)} <span>${isRunningThis ? 'AI đang kiểm duyệt...' : 'Duyệt để gặp gỡ người thương'}</span>
+                </button>
+              </div>
+            `;
+          })()}
         `;
       } else if (s === 3) {
         const res = draft.lastResult || { approved: false, reasons: [], solutions: [] };
@@ -4750,89 +4986,24 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
       const submitAiBtn = document.getElementById('v-btn-submit-ai');
       if (submitAiBtn) {
-        submitAiBtn.onclick = async () => {
+        submitAiBtn.onclick = () => {
           if (!draft.heartImage || !draft.commentImage) {
             SoundFX.error();
             showToast('Vui lòng tải lên đầy đủ cả 2 ảnh trước khi duyệt');
             return;
           }
+          if (state.activeVerification) {
+            showToast('Đang có tiến trình duyệt chạy ở nền, vui lòng đợi chút nhé');
+            return;
+          }
           SoundFX.click();
           submitAiBtn.disabled = true;
+          const backBtn = document.getElementById('v-btn-back-1');
+          if (backBtn) backBtn.disabled = true;
           const progWrap = document.getElementById('v-ocr-progress-wrap');
-          const progBar = document.getElementById('v-ocr-bar');
-          const progTxt = document.getElementById('v-ocr-status');
           if (progWrap) progWrap.classList.remove('hidden');
 
-          const result = await runTwoImageAiVerification({
-            heartImageDataUrl: draft.heartImage,
-            commentImageDataUrl: draft.commentImage,
-            requiredKeyword: char.requiredKeyword || 'Yêu anh',
-            oneTimeCode: draft.oneTimeCode
-          }, (pct, label) => {
-            if (progBar) progBar.style.width = `${pct}%`;
-            if (progTxt) progTxt.textContent = `${label} (${pct}%)`;
-          });
-
-          const user = getCurrentUser();
-          if (result.approved) {
-            SoundFX.success();
-            if (!Array.isArray(char.unlockedUserIds)) char.unlockedUserIds = [];
-            if (!char.unlockedUserIds.includes(user.id)) char.unlockedUserIds.push(user.id);
-            if (!dbData.usedCodes.includes(draft.oneTimeCode)) dbData.usedCodes.push(draft.oneTimeCode);
-
-            const passLog = {
-              id: uid('vlog'),
-              userId: user.id,
-              userName: user.name,
-              charId: char.id,
-              charName: char.name,
-              status: 'passed',
-              reason: 'Đã lấy được link thành công qua kiểm duyệt AI (2 ảnh)',
-              code: draft.oneTimeCode,
-              confession: draft.confessionText,
-              heartImage: draft.heartImage,
-              commentImage: draft.commentImage,
-              createdAt: Date.now()
-            };
-            dbData.verificationLogs.unshift(passLog);
-
-            draft.step = 3;
-            draft.lastResult = result;
-            saveDraft(null);
-            await Promise.all([
-              fbPut(`unlocks/${safeFbKey(char.id)}/${safeFbKey(user.id)}`, true),
-              fbPut(`usedCodes/${safeFbKey(draft.oneTimeCode)}`, true),
-              fbPut(`verificationLogs/${safeFbKey(passLog.id)}`, passLog)
-            ]);
-            await savePersistedData();
-            renderStepModal();
-            renderAll();
-          } else {
-            SoundFX.error();
-            const failLog = {
-              id: uid('vlog'),
-              userId: user.id,
-              userName: user.name,
-              charId: char.id,
-              charName: char.name,
-              status: 'failed',
-              reason: result.reasons.join(' | '),
-              code: draft.oneTimeCode,
-              confession: draft.confessionText,
-              heartImage: draft.heartImage,
-              commentImage: draft.commentImage,
-              createdAt: Date.now()
-            };
-            dbData.verificationLogs.unshift(failLog);
-            draft.step = 3;
-            draft.lastResult = result;
-            draft.supportShown = false;
-            saveDraft(draft);
-            await fbPut(`verificationLogs/${safeFbKey(failLog.id)}`, failLog);
-            await savePersistedData();
-            renderStepModal();
-            updateOwnerBadges();
-          }
+          startBackgroundVerification(char.id, { ...draft });
         };
       }
 
@@ -5511,8 +5682,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             </h3>
             <p class="char-card-quote">${escapeHtml(char.loveQuote || char.plot)}</p>
             <div class="char-card-meta">
-              <span class="love-stat-mini">${svgIcon('heartFilled', 12)} ${loveCount} đang thương</span>
-              <span style="color:var(--accent-bright);font-weight:500;">Xem chi tiết</span>
+              <span class="love-stat-mini">${svgIcon('heartFilled', 11)} <span class="love-stat-text">${loveCount} đã hôn ${escapeHtml(char.name)}</span></span>
+              <span style="color:var(--accent-bright);font-weight:500;flex-shrink:0;white-space:nowrap;">Xem chi tiết</span>
             </div>
           </div>
         </article>
@@ -5561,8 +5732,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             </h3>
             <p class="char-card-quote">${escapeHtml(char.loveQuote || char.plot)}</p>
             <div class="char-card-meta">
-              <span class="love-stat-mini">${svgIcon('heartFilled', 12)} ${loveCount} đang thương</span>
-              <span style="color:var(--accent-bright);font-weight:500;">Xem chi tiết</span>
+              <span class="love-stat-mini">${svgIcon('heartFilled', 11)} <span class="love-stat-text">${loveCount} đã hôn ${escapeHtml(char.name)}</span></span>
+              <span style="color:var(--accent-bright);font-weight:500;flex-shrink:0;white-space:nowrap;">Xem chi tiết</span>
             </div>
           </div>
         </article>
@@ -5769,8 +5940,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           ${char.loveQuote ? `<p class="char-love-quote-detail">"${escapeHtml(char.loveQuote)}"</p>` : ''}
 
           <div class="char-love-counter">
-            ${svgIcon('heartFilled', 13)}
-            <span>Đã <strong>${loveCount}</strong> người đang thương yêu <strong>${escapeHtml(char.name)}</strong></span>
+            ${svgIcon('heartFilled', 12)}
+            <span><strong>${loveCount}</strong> đã hôn <strong>${escapeHtml(char.name)}</strong></span>
           </div>
 
           <h2 class="char-detail-name">${escapeHtml(char.name)}</h2>
@@ -6074,6 +6245,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     document.getElementById('btn-toggle-sfx').classList.toggle('is-on', state.sfxEnabled);
     updateOwnerBadges();
     updateMusicWidgetUI();
+    updateBgVerifyBanner();
+    updateBgVerifyBanner();
+    updateBgVerifyBanner();
 
     document.querySelectorAll('[data-nav]').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-nav') === state.currentNav && !state.selectedCharId);
