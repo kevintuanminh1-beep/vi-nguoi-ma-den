@@ -515,9 +515,12 @@ img { max-width: 100%; display: block; }
 }
 
 .crumb-title {
-  font-size: 14px;
+  font-family: var(--font-serif);
+  font-size: 19px;
   font-weight: 600;
-  color: var(--text-main);
+  letter-spacing: 0.03em;
+  color: #e9efff;
+  text-shadow: 0 0 12px rgba(148, 178, 255, 0.24);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -603,17 +606,53 @@ img { max-width: 100%; display: block; }
   background: rgba(143, 166, 255, 0.2);
 }
 
-.user-avatar-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #8fa6ff, #c2b8ff);
-  color: #0b142c;
-  font-weight: 700;
-  font-size: 11px;
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: rgba(8, 14, 32, 0.72);
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--border-soft);
+}
+
+.auth-tab-btn {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-sub);
+  transition: all 0.2s ease;
+}
+
+.auth-tab-btn.active {
+  background: linear-gradient(135deg, #7c8ce0, #5e72d4);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(74, 94, 194, 0.35);
+}
+
+.pw-input-wrap {
+  position: relative;
   display: flex;
   align-items: center;
+}
+
+.pw-input-wrap .input-clean {
+  padding-right: 40px;
+}
+
+.pw-eye-btn {
+  position: absolute;
+  right: 10px;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  padding: 4px;
+}
+
+.pw-eye-btn:hover {
+  color: var(--text-main);
 }
 
 /* WORKSPACE CONTENT */
@@ -831,6 +870,55 @@ img { max-width: 100%; display: block; }
   color: #ece6ff;
 }
 
+.badge-fix-char {
+  background: rgba(122, 74, 34, 0.85);
+  border: 1px solid rgba(245, 201, 123, 0.48);
+  color: #ffe9c2;
+}
+
+.discord-join-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.discord-caption-note {
+  margin: 0;
+  font-size: 12px;
+  font-style: italic;
+  color: #c7d5f7;
+  text-align: center;
+}
+
+.btn-fix-locked {
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffe4b5;
+  background: rgba(245, 201, 123, 0.14);
+  border: 1px solid rgba(245, 201, 123, 0.36);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: not-allowed;
+}
+
+.owner-quick-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(10, 17, 40, 0.72);
+  border: 1px solid var(--border-soft);
+  width: 100%;
+  max-width: 640px;
+}
+
 .char-card-body {
   padding: 13px 14px 14px;
   display: flex;
@@ -840,14 +928,25 @@ img { max-width: 100%; display: block; }
 }
 
 .char-card-title {
-  font-size: 15px;
+  font-family: var(--font-serif);
+  font-size: 20px;
   font-weight: 600;
-  color: var(--text-main);
+  letter-spacing: 0.03em;
+  line-height: 1.24;
+  color: #e9efff;
+  text-shadow: 0 0 14px rgba(148, 178, 255, 0.24);
   margin: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+}
+
+.char-card-title > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .char-card-plot {
@@ -1047,6 +1146,83 @@ img { max-width: 100%; display: block; }
   color: #ffffff;
   background: rgba(124, 140, 224, 0.34);
   box-shadow: 0 0 16px rgba(143, 166, 255, 0.45);
+}
+
+.topbar-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px 5px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-bright);
+  background: rgba(143, 166, 255, 0.12);
+  border: 1px solid var(--border-soft);
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.topbar-back-btn:hover {
+  background: rgba(143, 166, 255, 0.24);
+  border-color: var(--border-glow);
+  color: #ffffff;
+}
+
+.unlocked-link-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.link-respect-note {
+  margin: 0;
+  font-size: 11.5px;
+  font-style: italic;
+  color: #b7c8ee;
+  text-align: center;
+  line-height: 1.5;
+  max-width: 440px;
+}
+
+.landing-title {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: #eef3ff;
+  color: #eef3ff;
+  text-shadow: 0 6px 26px rgba(148, 178, 255, 0.34);
+  filter: none;
+  animation: none;
+}
+
+.hero-banner-mini h2 {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: #e9efff;
+  color: #e9efff;
+  font-size: 30px;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 16px rgba(148, 178, 255, 0.26);
+  animation: none;
+}
+
+.brand-text-main,
+.crumb-title,
+.char-detail-name,
+.confession-head h3,
+.landing-kicker,
+.char-badge-top {
+  animation: none;
+}
+
+.brand-text-main,
+.confession-head h3 {
+  color: #e9efff;
+  letter-spacing: 0.03em;
+  text-shadow: 0 0 14px rgba(148, 178, 255, 0.24);
 }
 
 /* RIGHT RAIL WIDGETS (IMAGE 2 INSPIRED - MINIMALIST) */
@@ -1319,10 +1495,11 @@ img { max-width: 100%; display: block; }
 .char-detail-name {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-size: clamp(1.95rem, 4.2vw, 2.65rem);
   font-weight: 600;
-  color: #eef3ff;
+  color: #e9efff;
   letter-spacing: 0.04em;
+  text-shadow: 0 0 18px rgba(148, 178, 255, 0.28);
 }
 
 .char-profile-ribbon {
@@ -1936,14 +2113,27 @@ img { max-width: 100%; display: block; }
     display: none;
   }
   .topbar {
-    padding: 0 14px;
+    padding: 0 10px;
     height: 58px;
+    gap: 6px;
+  }
+  .topbar-back-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
   }
   .search-input {
-    width: 120px;
+    width: 98px;
+    padding: 6px 10px 6px 28px;
+    font-size: 12px;
   }
   .search-input:focus {
-    width: 155px;
+    width: 132px;
+  }
+  .user-chip {
+    max-width: 108px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .crumb-sub {
     display: none;
@@ -2113,11 +2303,6 @@ img { max-width: 100%; display: block; }
           <span class="nav-badge hidden" id="archive-count-badge">0</span>
         </button>
 
-        <button class="nav-item" data-nav="guide" type="button">
-          <span class="nav-icon-pill"><span class="svg-icon" style="width:16px;height:16px;"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 12h6M9 16h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span>
-          <span>Hướng Dẫn</span>
-        </button>
-
         <button class="nav-item hidden" id="nav-owner-notif" data-nav="notifications" type="button">
           <span class="nav-icon-pill"><span class="svg-icon" style="width:16px;height:16px;"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 20a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></span>
           <span>Thông Báo</span>
@@ -2134,12 +2319,19 @@ img { max-width: 100%; display: block; }
           <span class="toggle-dot"></span>
         </button>
 
-        <button class="pill-toggle" id="btn-toggle-owner" type="button">
+        <button class="pill-toggle hidden" id="btn-toggle-owner" type="button">
           <span style="display:inline-flex;align-items:center;gap:8px;">
             <span class="svg-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
             <span>Chế độ chủ web</span>
           </span>
           <span class="toggle-dot"></span>
+        </button>
+
+        <button class="pill-toggle" id="btn-back-landing" type="button">
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <span class="svg-icon" style="width:15px;height:15px;"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span>Out ra trang bìa</span>
+          </span>
         </button>
       </div>
     </aside>
@@ -2148,7 +2340,10 @@ img { max-width: 100%; display: block; }
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <span class="svg-icon" style="width:16px;height:16px;color:var(--accent);"><svg viewBox="0 0 24 24"><path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" fill="currentColor"/></svg></span>
+          <button class="topbar-back-btn" id="btn-topbar-back" type="button">
+            <span class="svg-icon" style="width:14px;height:14px;"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <span id="topbar-back-label">Trang bìa</span>
+          </button>
           <span class="crumb-title" id="topbar-title">Người Thương</span>
           <span class="crumb-sub" id="topbar-sub">· Khám phá nhân vật</span>
         </div>
@@ -2172,9 +2367,9 @@ img { max-width: 100%; display: block; }
             <span class="mob-badge-dot hidden" id="top-bell-dot"></span>
           </button>
 
-          <button class="user-chip" id="btn-user-profile" type="button">
-            <span class="user-avatar-dot" id="user-avatar-initial">B</span>
-            <span id="user-name-label">Khách ghé thăm</span>
+          <button class="user-chip" id="btn-user-profile" type="button" style="padding:7px 14px;">
+            <span class="svg-icon" style="width:13px;height:13px;color:var(--accent-bright);"><svg viewBox="0 0 24 24"><path d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z" fill="currentColor"/></svg></span>
+            <span id="user-name-label">Chưa đăng ký</span>
           </button>
         </div>
       </header>
@@ -2193,16 +2388,12 @@ img { max-width: 100%; display: block; }
       <span class="svg-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v15l-8-4-8 4V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
       <span>Lưu Trữ</span>
     </button>
-    <button class="mob-nav-btn" data-nav="guide" type="button">
-      <span class="svg-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24"><path d="M6 4h9l4 4v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
-      <span>Hướng Dẫn</span>
-    </button>
     <button class="mob-nav-btn hidden" id="mob-nav-notif" data-nav="notifications" type="button">
       <span class="svg-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 20a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
       <span>Thông Báo</span>
       <span class="mob-badge-dot hidden" id="mob-bell-dot"></span>
     </button>
-    <button class="mob-nav-btn" id="mob-btn-owner" type="button">
+    <button class="mob-nav-btn hidden" id="mob-btn-owner" type="button">
       <span class="svg-icon" style="width:18px;height:18px;"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
       <span>Chủ Web</span>
     </button>
@@ -2405,6 +2596,8 @@ img { max-width: 100%; display: block; }
   const STATE_KEY = 'mainState_v1';
   const DRAFT_KEY = 'vnm_active_verify_draft_v1';
   const LOCAL_USER_KEY = 'vnm_current_user_id_v1';
+  const SESSION_SIG_KEY = 'vnm_session_sig_v2';
+  const AUTH_LOCK_KEY = 'vnm_auth_lock_v2';
 
   const DEFAULT_DATA = {
     categories: ['Ngọt sủng', 'Hiện đại', 'Cổ trang', 'Fantasy', 'Ngược nhẹ'],
@@ -2418,7 +2611,7 @@ Bước 3: Chụp lại ảnh màn hình bài post đã thu gọn (thấy rõ bi
 Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khóa vĩnh viễn và lưu ngay tại mục "Lưu Trữ" của bạn!`,
     youtubeUrl: '',
     youtubeTitle: 'Nhạc nền dịu dàng',
-    discordDefaultUrl: 'https://discord.com/',
+    discordDefaultUrl: 'https://discord.gg/6aS465u3s8',
     characters: [
       {
         id: 'char_sample_1',
@@ -2434,8 +2627,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         postLink: 'https://facebook.com/',
         requiredKeyword: 'Yêu anh',
         isHidden: false,
+        isFixMode: false,
         privateKey: genPrivateKey(),
-        discordUrl: 'https://discord.com/',
+        discordUrl: 'https://discord.gg/6aS465u3s8',
         unlockedUserIds: [],
         createdAt: Date.now() - 86400000
       },
@@ -2453,8 +2647,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         postLink: 'https://facebook.com/',
         requiredKeyword: 'Yêu anh',
         isHidden: true,
+        isFixMode: false,
         privateKey: 'star7799',
-        discordUrl: 'https://discord.com/',
+        discordUrl: 'https://discord.gg/6aS465u3s8',
         unlockedUserIds: [],
         createdAt: Date.now() - 43200000
       }
@@ -2463,16 +2658,23 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       {
         id: 'cmt_1',
         charId: 'char_sample_1',
-        userId: 'usr_palette',
+        userId: 'usr_owner_palette',
         authorName: 'Palette',
         text: 'Mong rằng mỗi câu chuyện tại đây đều mang lại cho bạn thật nhiều bình yên và dịu dàng.',
-        likes: ['usr_palette'],
+        likes: ['usr_owner_palette'],
         createdAt: Date.now() - 3600000,
         replies: []
       }
     ],
     registeredUsers: [
-      { id: 'usr_palette', name: 'Palette', createdAt: Date.now() - 86400000 }
+      {
+        id: 'usr_owner_palette',
+        name: 'Palette',
+        email: 'kevintuanminh1@gmail.com',
+        role: 'owner',
+        passwordHash: '',
+        createdAt: Date.now() - 86400000
+      }
     ],
     verificationLogs: [],
     supportRequests: [],
@@ -2499,7 +2701,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     ytPlayer: null,
     musicMode: 'none', // 'none' | 'bg' | 'char'
     activeCharMusicId: null,
-    pendingAutoPlay: false
+    pendingAutoPlay: false,
+    ownerVerified: false
   };
 
   let idbInstance = null;
@@ -2515,6 +2718,207 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
+  }
+
+  /* ==================== HIGH-SECURITY CRYPTO & AUTH ENGINE ==================== */
+  function bytesToHex(uint8) {
+    return Array.from(uint8, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function randomHex(byteLen = 16) {
+    const arr = new Uint8Array(byteLen);
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < byteLen; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return bytesToHex(arr);
+  }
+
+  function constantTimeEqual(a, b) {
+    if (typeof a !== 'string' || typeof b !== 'string') return false;
+    let diff = a.length ^ b.length;
+    const maxLen = Math.max(a.length, b.length);
+    for (let i = 0; i < maxLen; i++) {
+      diff |= (a.charCodeAt(i % a.length || 0) || 0) ^ (b.charCodeAt(i % b.length || 0) || 0);
+    }
+    return diff === 0 && a.length === b.length;
+  }
+
+  function sha256PureJs(ascii) {
+    const rightRotate = (v, amount) => (v >>> amount) | (v << (32 - amount));
+    const mathPow = Math.pow;
+    const maxWord = mathPow(2, 32);
+    let result = '';
+    const words = [];
+    const utf8 = unescape(encodeURIComponent(ascii));
+    const asciiBitLength = utf8.length * 8;
+    const hash = sha256PureJs.h = sha256PureJs.h || [];
+    const k = sha256PureJs.k = sha256PureJs.k || [];
+    let primeCounter = k.length;
+    const isComposite = {};
+    for (let candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    const padded = utf8 + '\x80';
+    let padLen = padded.length;
+    while ((padLen % 64) !== 56) padLen++;
+    const paddedArr = new Array(padLen + 8).fill(0);
+    for (let i = 0; i < padded.length; i++) paddedArr[i] = padded.charCodeAt(i);
+    for (let i = 0; i < paddedArr.length; i++) words[i >> 2] |= paddedArr[i] << (((3 - i) % 4) * 8);
+    words[words.length - 2] = (asciiBitLength / maxWord) | 0;
+    words[words.length - 1] = asciiBitLength | 0;
+    const h = hash.slice(0);
+    for (let j = 0; j < words.length;) {
+      const w = words.slice(j, j += 16);
+      const oldHash = h.slice(0);
+      for (let i = 0; i < 64; i++) {
+        if (i >= 16) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          w[i] = (w[i - 16] + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) | 0;
+        }
+        const a = h[0], e = h[4];
+        const temp1 = (h[7] + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] + w[i]) | 0;
+        const temp2 = ((rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]))) | 0;
+        h.unshift((temp1 + temp2) | 0);
+        h[4] = (h[4] + temp1) | 0;
+        h.pop();
+      }
+      for (let i = 0; i < 8; i++) h[i] = (h[i] + oldHash[i]) | 0;
+    }
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j >= 0; j--) {
+        const b = (h[i] >> (j * 8)) & 255;
+        result += (b < 16 ? '0' : '') + b.toString(16);
+      }
+    }
+    return result;
+  }
+
+  async function hashPasswordSecure(password, existingSalt = null, forceAlgo = null) {
+    const saltHex = existingSalt || randomHex(16);
+    const useSubtle = forceAlgo !== 'sha256iter' && window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined';
+    if (useSubtle) {
+      try {
+        const enc = new TextEncoder();
+        const keyMat = await window.crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+        const bits = await window.crypto.subtle.deriveBits(
+          { name: 'PBKDF2', salt: enc.encode(saltHex), iterations: 100000, hash: 'SHA-256' },
+          keyMat,
+          256
+        );
+        return `pbkdf2$100000$${saltHex}$${bytesToHex(new Uint8Array(bits))}`;
+      } catch (_) {}
+    }
+    let digest = sha256PureJs(`${saltHex}:${password}:vnm_kdf`);
+    for (let i = 0; i < 2000; i++) {
+      digest = sha256PureJs(`${digest}:${saltHex}:${i}`);
+    }
+    return `sha256iter$2000$${saltHex}$${digest}`;
+  }
+
+  async function verifyPasswordHash(password, storedHash) {
+    if (!storedHash || typeof storedHash !== 'string') return false;
+    const parts = storedHash.split('$');
+    if (parts.length !== 4) return false;
+    const [algo, , saltHex] = parts;
+    const computed = await hashPasswordSecure(password, saltHex, algo);
+    return constantTimeEqual(computed, storedHash);
+  }
+
+  function decodeMaskedBytes(arr, key) {
+    return String.fromCharCode(...arr.map(n => n ^ key));
+  }
+
+  function isOwnerEmail(email) {
+    const norm = (email || '').trim().toLowerCase();
+    const expected = decodeMaskedBytes([87, 89, 74, 85, 82, 72, 73, 93, 82, 81, 85, 82, 84, 13, 124, 91, 81, 93, 85, 80, 18, 95, 83, 81], 0x3c);
+    return constantTimeEqual(norm, expected);
+  }
+
+  function verifyOwnerSecret(email, password) {
+    if (!isOwnerEmail(email)) return false;
+    const expectedPass = decodeMaskedBytes([56, 59, 49, 50, 53, 52, 61, 52, 50, 53, 61, 51, 50, 63, 46, 107], 0x5a);
+    return constantTimeEqual(password || '', expectedPass);
+  }
+
+  function isValidGmail(email) {
+    return /^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?@gmail\.com$/i.test((email || '').trim());
+  }
+
+  function isStrongPassword(pw) {
+    const val = pw || '';
+    if (val.length < 8) return { ok: false, msg: 'Mật khẩu phải có ít nhất 8 ký tự để đảm bảo bảo mật cao độ.' };
+    if (!/[a-zA-Z]/.test(val) || !/[0-9]/.test(val)) {
+      return { ok: false, msg: 'Mật khẩu phải bao gồm cả chữ cái và chữ số.' };
+    }
+    const weak = ['12345678', '123456789', 'password1', 'qwerty123', 'abc12345'];
+    if (weak.includes(val.toLowerCase())) {
+      return { ok: false, msg: 'Mật khẩu này quá phổ biến, vui lòng chọn mật khẩu an toàn hơn.' };
+    }
+    return { ok: true, msg: '' };
+  }
+
+  function getAuthLockState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AUTH_LOCK_KEY) || '{}');
+      return { fails: Number(raw.fails) || 0, lockedUntil: Number(raw.lockedUntil) || 0 };
+    } catch (_) {
+      return { fails: 0, lockedUntil: 0 };
+    }
+  }
+
+  function checkAuthLockout() {
+    const lock = getAuthLockState();
+    const remain = lock.lockedUntil - Date.now();
+    if (remain > 0) {
+      const mins = Math.ceil(remain / 60000);
+      return { locked: true, msg: `Bạn đã nhập sai quá 5 lần. Hệ thống khóa bảo mật tạm thời trong ${mins} phút.` };
+    }
+    return { locked: false, msg: '' };
+  }
+
+  function recordAuthFailure() {
+    const lock = getAuthLockState();
+    const fails = (lock.lockedUntil && lock.lockedUntil < Date.now()) ? 1 : (lock.fails + 1);
+    const lockedUntil = fails >= 5 ? (Date.now() + 5 * 60 * 1000) : 0;
+    try { localStorage.setItem(AUTH_LOCK_KEY, JSON.stringify({ fails, lockedUntil })); } catch (_) {}
+    if (lockedUntil > 0) return 'Bạn đã nhập sai 5 lần liên tiếp. Khóa bảo mật 5 phút!';
+    return `Thông tin không chính xác (còn ${5 - fails} lần thử trước khi khóa bảo mật).`;
+  }
+
+  function clearAuthLockout() {
+    try { localStorage.removeItem(AUTH_LOCK_KEY); } catch (_) {}
+  }
+
+  function makeSessionSignature(user) {
+    const salt = user.sessionSalt || 'vnm_salt';
+    return sha256PureJs(`${user.id}|${user.email}|${user.role || 'member'}|${salt}|vnm_sec_2025`);
+  }
+
+  function persistUserSession(user) {
+    if (!user.sessionSalt) user.sessionSalt = randomHex(12);
+    const sig = makeSessionSignature(user);
+    state.currentUserId = user.id;
+    state.ownerVerified = (user.role === 'owner' && isOwnerEmail(user.email));
+    if (state.ownerVerified) state.ownerMode = true;
+    try {
+      localStorage.setItem(LOCAL_USER_KEY, user.id);
+      localStorage.setItem(SESSION_SIG_KEY, sig);
+    } catch (_) {}
+  }
+
+  function isVerifiedOwnerAccount() {
+    const u = getCurrentUser();
+    return Boolean(u && u.role === 'owner' && isOwnerEmail(u.email) && state.ownerVerified);
+  }
+
+  function isVerifiedOwnerActive() {
+    return isVerifiedOwnerAccount() && state.ownerMode;
   }
 
   async function loadPersistedData() {
@@ -2538,14 +2942,43 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       } catch (__) {}
     }
 
+    // Ensure Owner account record exists cleanly without exposing plaintext password
+    if (!Array.isArray(dbData.registeredUsers)) dbData.registeredUsers = [];
+    let ownerRec = dbData.registeredUsers.find(u => isOwnerEmail(u.email));
+    if (!ownerRec) {
+      ownerRec = {
+        id: 'usr_owner_palette',
+        name: 'Palette',
+        email: decodeMaskedBytes([87, 89, 74, 85, 82, 72, 73, 93, 82, 81, 85, 82, 84, 13, 124, 91, 81, 93, 85, 80, 18, 95, 83, 81], 0x3c),
+        role: 'owner',
+        passwordHash: '',
+        createdAt: Date.now() - 86400000
+      };
+      dbData.registeredUsers.unshift(ownerRec);
+    } else {
+      ownerRec.role = 'owner';
+    }
+
     try {
       const granted = JSON.parse(localStorage.getItem('vnm_granted_hidden_v1') || '{}');
       if (granted && typeof granted === 'object') state.grantedHiddenChars = granted;
     } catch (_) {}
 
     const savedUserId = localStorage.getItem(LOCAL_USER_KEY);
-    if (savedUserId && dbData.registeredUsers.some(u => u.id === savedUserId)) {
-      state.currentUserId = savedUserId;
+    const savedSig = localStorage.getItem(SESSION_SIG_KEY);
+    const foundUser = savedUserId ? dbData.registeredUsers.find(u => u.id === savedUserId) : null;
+    if (foundUser && foundUser.email && savedSig && constantTimeEqual(savedSig, makeSessionSignature(foundUser))) {
+      state.currentUserId = foundUser.id;
+      state.ownerVerified = (foundUser.role === 'owner' && isOwnerEmail(foundUser.email));
+      if (state.ownerVerified) state.ownerMode = true;
+    } else {
+      state.currentUserId = null;
+      state.ownerVerified = false;
+      state.ownerMode = false;
+      try {
+        localStorage.removeItem(LOCAL_USER_KEY);
+        localStorage.removeItem(SESSION_SIG_KEY);
+      } catch (_) {}
     }
     syncYouTubeFromData();
   }
@@ -2614,7 +3047,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     if (charId) {
       const target = dbData.characters.find(c => c.id === charId);
       if (target) {
-        if (target.isHidden && key && target.privateKey === key) {
+        if (target.isFixMode) {
+          showToast(`${target.name} đang ở chế độ Fix, tạm thời đóng duyệt`);
+        } else if (target.isHidden && key && target.privateKey === key) {
           state.grantedHiddenChars[target.id] = true;
           try { localStorage.setItem('vnm_granted_hidden_v1', JSON.stringify(state.grantedHiddenChars)); } catch (_) {}
           showToast(`Đã mở lối dẫn riêng vào ${target.name}`);
@@ -2631,10 +3066,16 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     return Array.isArray(char.unlockedUserIds) && char.unlockedUserIds.includes(userId);
   }
 
+  function isCharEffectivelyUnlocked(char, userId = state.currentUserId) {
+    if (!char || char.isFixMode) return false;
+    return isCharUnlockedForUser(char, userId);
+  }
+
   function isHiddenCharEffectiveHiddenForUser(char) {
+    if (!char || char.isFixMode) return false;
     if (!char.isHidden) return false;
-    if (isCharUnlockedForUser(char)) return false; // unlocked -> behaves as public/non-hidden for this user
-    if (state.grantedHiddenChars[char.id]) return false; // entered via private Discord link -> shows verification flow
+    if (isCharUnlockedForUser(char)) return false;
+    if (state.grantedHiddenChars[char.id]) return false;
     return true;
   }
 
@@ -3340,76 +3781,314 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   function openUserRegisterModal(canClose = true, onDone = null) {
     const current = getCurrentUser();
     const modalRoot = document.getElementById('modal-root');
-    modalRoot.innerHTML = `
-      <div class="modal-card">
-        <div class="modal-head">
-          <h3 class="modal-title">${svgIcon('sparkle', 18)} <span>${current ? 'Tài khoản người thương' : 'Chào bạn ghé thăm'}</span></h3>
-          ${canClose ? `<button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>` : ''}
+
+    if (current) {
+      const isOwnerAcc = isVerifiedOwnerAccount();
+      modalRoot.innerHTML = `
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3 class="modal-title">${svgIcon('lock', 17)} <span>Tài khoản riêng của bạn</span></h3>
+            <button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>
+          </div>
+          <div class="modal-body">
+            <div class="notice-box notice-info">
+              Tài khoản đã được xác thực và tự động lưu vĩnh viễn trên thiết bị này (mật khẩu được mã hóa an toàn chuẩn PBKDF2-SHA256).
+            </div>
+            <div class="field-group">
+              <label class="field-label">Gmail đã đăng ký</label>
+              <input type="text" class="input-clean" value="${escapeHtml(current.email)}" readonly style="opacity:0.8;">
+            </div>
+            <div class="field-group">
+              <label class="field-label">Tên tài khoản hiển thị ${isOwnerAcc ? '(Chủ Web)' : ''}</label>
+              <input type="text" id="reg-username-input" class="input-clean" maxlength="36" placeholder="Nhập tên tài khoản..." value="${escapeHtml(current.name)}">
+            </div>
+            <div style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+              <span style="font-size:11.5px;color:var(--text-dim);">Không hỗ trợ đăng xuất để bảo toàn dữ liệu mở khóa</span>
+              <button class="btn-primary" id="btn-save-user" type="button">${svgIcon('check', 15)} <span>Lưu tên tài khoản</span></button>
+            </div>
+          </div>
         </div>
-        <div class="modal-body">
-          <div class="notice-box notice-info">
-            ${current
-              ? `Bạn đang đăng nhập với tên gọi <strong>${escapeHtml(current.name)}</strong>. Tổng cộng đã có <strong>${dbData.registeredUsers.length}</strong> người thương đăng ký trên trang.`
-              : 'Hãy đăng ký một tên gọi dịu dàng để lưu lại hành trình mở khóa nhân vật và gửi lời tỏ tình nhé.'}
-          </div>
-          <div class="field-group">
-            <label class="field-label">${current ? 'Đổi tên gọi hoặc tạo tài khoản mới' : 'Tên gọi của bạn'}</label>
-            <input type="text" id="reg-username-input" class="input-clean" maxlength="36" placeholder="Ví dụ: Tiểu Miên, Hạ Vy..." value="${current ? escapeHtml(current.name) : ''}">
-          </div>
-          <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">
-            ${current ? `<button class="btn-soft" id="btn-create-new-user" type="button">Đăng ký tài khoản mới</button>` : ''}
-            <button class="btn-primary" id="btn-save-user" type="button">${current ? 'Lưu tên gọi' : 'Bắt đầu gặp gỡ'}</button>
-          </div>
-        </div>
-      </div>
-    `;
-    modalRoot.classList.remove('hidden');
+      `;
+      modalRoot.classList.remove('hidden');
 
-    const input = document.getElementById('reg-username-input');
-    setTimeout(() => input && input.focus(), 60);
-
-    document.getElementById('btn-save-user').onclick = async () => {
-      const val = input.value.trim();
-      if (val.length < 2) {
-        SoundFX.error();
-        showToast('Tên gọi cần có ít nhất 2 ký tự nhé');
-        return;
-      }
-      SoundFX.chime();
-      if (current) {
-        current.name = val;
-      } else {
-        const newUser = { id: uid('usr'), name: val, createdAt: Date.now() };
-        dbData.registeredUsers.push(newUser);
-        state.currentUserId = newUser.id;
-        localStorage.setItem(LOCAL_USER_KEY, newUser.id);
-      }
-      await savePersistedData();
-      closeModal();
-      renderAll();
-      if (onDone) onDone();
-    };
-
-    const newBtn = document.getElementById('btn-create-new-user');
-    if (newBtn) {
-      newBtn.onclick = async () => {
-        const val = input.value.trim();
+      const nameInput = document.getElementById('reg-username-input');
+      document.getElementById('btn-save-user').onclick = async () => {
+        const val = nameInput.value.trim();
         if (val.length < 2) {
           SoundFX.error();
-          showToast('Hãy nhập tên cho tài khoản mới');
+          showToast('Tên tài khoản cần có ít nhất 2 ký tự');
           return;
         }
+        current.name = val;
         SoundFX.chime();
-        const newUser = { id: uid('usr'), name: val, createdAt: Date.now() };
-        dbData.registeredUsers.push(newUser);
-        state.currentUserId = newUser.id;
-        localStorage.setItem(LOCAL_USER_KEY, newUser.id);
         await savePersistedData();
         closeModal();
-        showToast(`Đã đăng ký tài khoản "${val}"`);
+        showToast('Đã cập nhật tên tài khoản');
         renderAll();
+        if (onDone) onDone();
       };
+      return;
     }
+
+    let authTab = 'register'; // 'register' | 'login'
+
+    function renderAuthGate() {
+      const allowClose = Boolean(canClose && getCurrentUser());
+      modalRoot.innerHTML = `
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3 class="modal-title">${svgIcon('lock', 18)} <span>${authTab === 'register' ? 'Đăng ký tài khoản vào web' : 'Đăng nhập tài khoản đã có'}</span></h3>
+            ${allowClose ? `<button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>` : ''}
+          </div>
+          <div class="modal-body">
+            <div class="auth-tabs">
+              <button class="auth-tab-btn ${authTab === 'register' ? 'active' : ''}" id="auth-tab-reg" type="button">Đăng ký mới</button>
+              <button class="auth-tab-btn ${authTab === 'login' ? 'active' : ''}" id="auth-tab-login" type="button">Đã có tài khoản</button>
+            </div>
+
+            <div class="notice-box notice-info">
+              ${authTab === 'register'
+                ? 'Vui lòng đăng ký <strong>Tên tài khoản</strong>, <strong>Gmail</strong> và <strong>Mật khẩu</strong> để mở trang. Hệ thống sẽ tự lưu vĩnh viễn cho các lần sau bạn vào không cần nhập lại.'
+                : 'Nhập đúng <strong>Gmail</strong> và <strong>Mật khẩu</strong> đã đăng ký (hoặc tài khoản Chủ Web) để truy cập ngay.'}
+            </div>
+
+            ${authTab === 'register' ? `
+              <div class="field-group">
+                <label class="field-label">Tên tài khoản muốn dùng</label>
+                <input type="text" id="auth-name" class="input-clean" maxlength="36" placeholder="Ví dụ: Tiểu Miên, Hạ Vy...">
+              </div>
+            ` : ''}
+
+            <div class="field-group">
+              <label class="field-label">Địa chỉ Gmail</label>
+              <input type="email" id="auth-email" class="input-clean" placeholder="example@gmail.com" autocomplete="email">
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">Mật khẩu ${authTab === 'register' ? '(tối thiểu 8 ký tự, gồm chữ và số)' : ''}</label>
+              <div class="pw-input-wrap">
+                <input type="password" id="auth-pass" class="input-clean" placeholder="Nhập mật khẩu bảo mật...">
+                <button class="pw-eye-btn" data-toggle-pw="auth-pass" type="button">${svgIcon('eye', 16)}</button>
+              </div>
+            </div>
+
+            ${authTab === 'register' ? `
+              <div class="field-group">
+                <label class="field-label">Nhập lại mật khẩu</label>
+                <div class="pw-input-wrap">
+                  <input type="password" id="auth-pass-confirm" class="input-clean" placeholder="Xác nhận lại mật khẩu...">
+                  <button class="pw-eye-btn" data-toggle-pw="auth-pass-confirm" type="button">${svgIcon('eye', 16)}</button>
+                </div>
+              </div>
+            ` : ''}
+
+            <div id="auth-err-box" class="notice-box notice-error hidden"></div>
+
+            <button class="btn-primary" id="auth-submit-btn" style="width:100%;padding:12px;" type="button">
+              ${svgIcon('sparkle', 16)} <span>${authTab === 'register' ? 'Đăng ký & Gặp Gỡ Người Thương' : 'Đăng nhập an toàn'}</span>
+            </button>
+          </div>
+        </div>
+      `;
+      modalRoot.classList.remove('hidden');
+
+      const showErr = (msg) => {
+        const box = document.getElementById('auth-err-box');
+        if (box) {
+          box.textContent = msg;
+          box.classList.remove('hidden');
+        }
+      };
+
+      document.getElementById('auth-tab-reg').onclick = () => { SoundFX.click(); authTab = 'register'; renderAuthGate(); };
+      document.getElementById('auth-tab-login').onclick = () => { SoundFX.click(); authTab = 'login'; renderAuthGate(); };
+
+      modalRoot.querySelectorAll('[data-toggle-pw]').forEach(btn => {
+        btn.onclick = () => {
+          const inp = document.getElementById(btn.getAttribute('data-toggle-pw'));
+          if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+        };
+      });
+
+      const submitBtn = document.getElementById('auth-submit-btn');
+      submitBtn.onclick = async () => {
+        const lockCheck = checkAuthLockout();
+        if (lockCheck.locked) {
+          SoundFX.error();
+          showErr(lockCheck.msg);
+          return;
+        }
+
+        const email = (document.getElementById('auth-email').value || '').trim().toLowerCase();
+        const pass = document.getElementById('auth-pass').value || '';
+
+        if (!isValidGmail(email)) {
+          SoundFX.error();
+          showErr('Vui lòng nhập đúng địa chỉ Gmail hợp lệ (đuôi @gmail.com).');
+          return;
+        }
+
+        if (authTab === 'register') {
+          const accName = (document.getElementById('auth-name').value || '').trim();
+          const pass2 = document.getElementById('auth-pass-confirm').value || '';
+
+          if (accName.length < 2) {
+            SoundFX.error();
+            showErr('Tên tài khoản muốn dùng cần có ít nhất 2 ký tự.');
+            return;
+          }
+
+          if (isOwnerEmail(email)) {
+            if (!verifyOwnerSecret(email, pass)) {
+              SoundFX.error();
+              showErr(recordAuthFailure());
+              return;
+            }
+            if (pass !== pass2) {
+              SoundFX.error();
+              showErr('Mật khẩu xác nhận chưa trùng khớp.');
+              return;
+            }
+            clearAuthLockout();
+            submitBtn.disabled = true;
+            let ownerAcc = dbData.registeredUsers.find(u => isOwnerEmail(u.email));
+            const hashed = await hashPasswordSecure(pass);
+            if (!ownerAcc) {
+              ownerAcc = {
+                id: 'usr_owner_palette',
+                name: accName,
+                email,
+                role: 'owner',
+                passwordHash: hashed,
+                sessionSalt: randomHex(12),
+                createdAt: Date.now()
+              };
+              dbData.registeredUsers.unshift(ownerAcc);
+            } else {
+              ownerAcc.name = accName;
+              ownerAcc.role = 'owner';
+              ownerAcc.passwordHash = hashed;
+              if (!ownerAcc.sessionSalt) ownerAcc.sessionSalt = randomHex(12);
+            }
+            persistUserSession(ownerAcc);
+            SoundFX.success();
+            await savePersistedData();
+            closeModal();
+            showToast(`Chào mừng Chủ Web ${ownerAcc.name} đã trở lại!`);
+            renderAll();
+            if (onDone) onDone();
+            return;
+          }
+
+          const dup = dbData.registeredUsers.find(u => (u.email || '').toLowerCase() === email);
+          if (dup) {
+            SoundFX.error();
+            showErr('Gmail này đã được đăng ký trước đó. Hãy chuyển sang tab "Đã có tài khoản" để đăng nhập.');
+            return;
+          }
+
+          const pwCheck = isStrongPassword(pass);
+          if (!pwCheck.ok) {
+            SoundFX.error();
+            showErr(pwCheck.msg);
+            return;
+          }
+          if (pass !== pass2) {
+            SoundFX.error();
+            showErr('Mật khẩu nhập lại không khớp.');
+            return;
+          }
+
+          clearAuthLockout();
+          submitBtn.disabled = true;
+          const hashed = await hashPasswordSecure(pass);
+          const newUser = {
+            id: uid('usr'),
+            name: accName,
+            email,
+            role: 'member',
+            passwordHash: hashed,
+            sessionSalt: randomHex(12),
+            createdAt: Date.now()
+          };
+          dbData.registeredUsers.push(newUser);
+          persistUserSession(newUser);
+          SoundFX.success();
+          await savePersistedData();
+          closeModal();
+          showToast(`Đăng ký thành công! Chào mừng ${accName}`);
+          renderAll();
+          if (onDone) onDone();
+        } else {
+          // LOGIN TAB
+          if (isOwnerEmail(email)) {
+            if (!verifyOwnerSecret(email, pass)) {
+              SoundFX.error();
+              showErr(recordAuthFailure());
+              return;
+            }
+            clearAuthLockout();
+            submitBtn.disabled = true;
+            let ownerAcc = dbData.registeredUsers.find(u => isOwnerEmail(u.email));
+            const hashed = await hashPasswordSecure(pass);
+            if (!ownerAcc) {
+              ownerAcc = {
+                id: 'usr_owner_palette',
+                name: 'Palette',
+                email,
+                role: 'owner',
+                passwordHash: hashed,
+                sessionSalt: randomHex(12),
+                createdAt: Date.now()
+              };
+              dbData.registeredUsers.unshift(ownerAcc);
+            } else {
+              ownerAcc.role = 'owner';
+              ownerAcc.passwordHash = hashed;
+              if (!ownerAcc.sessionSalt) ownerAcc.sessionSalt = randomHex(12);
+            }
+            persistUserSession(ownerAcc);
+            SoundFX.success();
+            await savePersistedData();
+            closeModal();
+            showToast(`Đã đăng nhập quyền Chủ Web (${ownerAcc.name})`);
+            renderAll();
+            if (onDone) onDone();
+            return;
+          }
+
+          const userAcc = dbData.registeredUsers.find(u => (u.email || '').toLowerCase() === email);
+          if (!userAcc || !userAcc.passwordHash) {
+            SoundFX.error();
+            showErr(recordAuthFailure());
+            return;
+          }
+          submitBtn.disabled = true;
+          const matched = await verifyPasswordHash(pass, userAcc.passwordHash);
+          if (!matched) {
+            submitBtn.disabled = false;
+            SoundFX.error();
+            showErr(recordAuthFailure());
+            return;
+          }
+          clearAuthLockout();
+          persistUserSession(userAcc);
+          SoundFX.success();
+          await savePersistedData();
+          closeModal();
+          showToast(`Chào mừng ${userAcc.name} quay lại!`);
+          renderAll();
+          if (onDone) onDone();
+        }
+      };
+
+      setTimeout(() => {
+        const firstInp = document.getElementById(authTab === 'register' ? 'auth-name' : 'auth-email');
+        if (firstInp) firstInp.focus();
+      }, 60);
+    }
+
+    renderAuthGate();
   }
 
   function closeModal() {
@@ -3420,11 +4099,16 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   /* ==================== VERIFICATION FLOW MODAL (3 STEPS + SUPPORT) ==================== */
   function openVerificationModal(charId) {
     if (!getCurrentUser()) {
-      openUserRegisterModal(true, () => openVerificationModal(charId));
+      openUserRegisterModal(false, () => openVerificationModal(charId));
       return;
     }
     const char = dbData.characters.find(c => c.id === charId);
     if (!char) return;
+    if (char.isFixMode) {
+      SoundFX.error();
+      showToast('Nhân vật này đang ở chế độ Fix, tạm thời đóng nút duyệt và liên kết.');
+      return;
+    }
 
     let draft = loadDraft();
     if (!draft || draft.charId !== char.id || draft.userId !== state.currentUserId) {
@@ -3565,11 +4249,18 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
               <p style="margin:0 0 14px;font-size:13.5px;line-height:1.7;">
                 Cảm ơn bạn đã đến với <strong>${escapeHtml(char.name)}</strong>. Nếu có trải nghiệm vui vẻ thì hãy quay lại feedback cho tớ có thêm niềm vui nhỏ nhé!
               </p>
-              <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
-                <a class="btn-link-big unlocked" href="${escapeHtml(char.secretLink || '#')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                  ${svgIcon('unlock', 16)} <span>Mở Link Người Thương Vĩnh Viễn</span>
-                </a>
-                <button class="btn-soft" id="v-btn-feedback-go" type="button">${svgIcon('heart', 15)} <span>Gửi lời feedback</span></button>
+              <div class="unlocked-link-wrap" style="margin-bottom:10px;">
+                <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+                  ${char.isFixMode ? `
+                    <span class="btn-fix-locked">${svgIcon('lock', 16)} <span>Đang tạm khóa (Chế độ Fix)</span></span>
+                  ` : `
+                    <a class="btn-link-big unlocked" href="${escapeHtml(char.secretLink || '#')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                      ${svgIcon('unlock', 16)} <span>Mở Link Người Thương Vĩnh Viễn</span>
+                    </a>
+                  `}
+                  <button class="btn-soft" id="v-btn-feedback-go" type="button">${svgIcon('heart', 15)} <span>Gửi lời feedback</span></button>
+                </div>
+                ${!char.isFixMode ? `<p class="link-respect-note">Vui lòng giữ link cho riêng mình, hãy tôn trọng creator và không share cho người khác nhé.</p>` : ''}
               </div>
             </div>
           `;
@@ -3896,6 +4587,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   /* ==================== OWNER MODALS (CREATE CHAR / CATEGORIES / YOUTUBE) ==================== */
   function openCharEditorModal(editCharId = null) {
+    if (!isVerifiedOwnerActive()) {
+      showToast('Chỉ Chủ Web đã xác thực mới có quyền thao tác này');
+      return;
+    }
     const existing = editCharId ? dbData.characters.find(c => c.id === editCharId) : null;
     let uploadedImgData = existing ? existing.image : '';
     let generatedKey = existing ? existing.privateKey : genPrivateKey();
@@ -3978,19 +4673,20 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           </div>
 
           <div class="field-group">
-            <label class="field-label">Chế độ hiển thị</label>
+            <label class="field-label">Chế độ hiển thị & kiểm duyệt</label>
             <select id="ed-hidden-mode" class="input-clean">
-              <option value="public" ${(!existing || !existing.isHidden) ? 'selected' : ''}>Không ẩn (Công khai — Thủ tục lấy link trên web)</option>
-              <option value="hidden" ${(existing && existing.isHidden) ? 'selected' : ''}>Ẩn (Tạo link riêng gắn lên Discord)</option>
+              <option value="public" ${(!existing || (!existing.isHidden && !existing.isFixMode)) ? 'selected' : ''}>Không ẩn (Công khai — Mở nút duyệt & link bình thường)</option>
+              <option value="hidden" ${(existing && existing.isHidden && !existing.isFixMode) ? 'selected' : ''}>Ẩn (Bấm link web thường hiện nút Discord; link riêng mới hiện nút duyệt)</option>
+              <option value="fix" ${(existing && existing.isFixMode) ? 'selected' : ''}>Chế độ Fix (Đóng nút duyệt & khóa toàn bộ link, kể cả user đã mở)</option>
             </select>
           </div>
 
-          <div id="ed-discord-box" class="notice-box notice-info ${(existing && existing.isHidden) ? '' : 'hidden'}" style="display:flex;flex-direction:column;gap:8px;">
+          <div id="ed-discord-box" class="notice-box notice-info ${(existing && existing.isHidden && !existing.isFixMode) ? '' : 'hidden'}" style="display:flex;flex-direction:column;gap:8px;">
             <div class="field-group">
               <label class="field-label">Link tham gia Discord</label>
-              <input type="url" id="ed-discord-url" class="input-clean" placeholder="https://discord.gg/..." value="${existing ? escapeHtml(existing.discordUrl || dbData.discordDefaultUrl) : escapeHtml(dbData.discordDefaultUrl)}">
+              <input type="url" id="ed-discord-url" class="input-clean" placeholder="https://discord.gg/6aS465u3s8" value="${existing ? escapeHtml(existing.discordUrl || 'https://discord.gg/6aS465u3s8') : escapeHtml(dbData.discordDefaultUrl || 'https://discord.gg/6aS465u3s8')}">
             </div>
-            <div style="font-size:12px;color:var(--text-sub);">Mã khóa link riêng: <strong style="font-family:var(--font-mono);color:#fff;">${escapeHtml(generatedKey)}</strong> (Link riêng sẽ tự động tạo ngay sau khi lưu)</div>
+            <div style="font-size:12px;color:var(--text-sub);">Mã khóa link riêng: <strong style="font-family:var(--font-mono);color:#fff;">${escapeHtml(generatedKey)}</strong> (Link riêng sẽ tự động tạo để gắn lên kênh Phác Thảo Người Thương)</div>
           </div>
 
           <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px;">
@@ -4049,7 +4745,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         showToast('Vui lòng nhập tên nhân vật');
         return;
       }
-      const isHidden = hiddenSelect.value === 'hidden';
+      const modeVal = hiddenSelect.value;
+      const isHidden = modeVal === 'hidden';
+      const isFixMode = modeVal === 'fix';
       const charMusicUrl = document.getElementById('ed-char-music-url').value.trim();
       if (charMusicUrl && !extractYoutubeId(charMusicUrl)) {
         SoundFX.error();
@@ -4070,8 +4768,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         postLink: document.getElementById('ed-post-link').value.trim() || 'https://facebook.com/',
         requiredKeyword: document.getElementById('ed-keyword').value.trim() || 'Yêu anh',
         isHidden,
+        isFixMode,
         privateKey: generatedKey,
-        discordUrl: document.getElementById('ed-discord-url').value.trim() || dbData.discordDefaultUrl,
+        discordUrl: document.getElementById('ed-discord-url').value.trim() || 'https://discord.gg/6aS465u3s8',
         unlockedUserIds: existing ? (existing.unlockedUserIds || []) : [],
         createdAt: existing ? existing.createdAt : Date.now()
       };
@@ -4088,28 +4787,86 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       await savePersistedData();
       closeModal();
       renderAll();
-      if (isHidden) {
+      if (isFixMode) {
+        showToast('Đã chuyển nhân vật sang chế độ Fix (đóng duyệt & khóa link)');
+      } else if (isHidden) {
         showToast('Đã lưu nhân vật ẩn! Link riêng đã sẵn sàng trong chi tiết nhân vật.');
       } else {
-        showToast('Đã lưu nhân vật thành công');
+        showToast('Đã lưu nhân vật thành công (Không ẩn)');
       }
     };
 
     const delBtn = document.getElementById('ed-btn-delete');
     if (delBtn) {
-      delBtn.onclick = async () => {
+      delBtn.onclick = () => {
         SoundFX.click();
-        dbData.characters = dbData.characters.filter(c => c.id !== existing.id);
-        if (state.selectedCharId === existing.id) state.selectedCharId = null;
-        await savePersistedData();
-        closeModal();
-        showToast('Đã xóa nhân vật');
-        renderAll();
+        openDeleteCharModal(existing.id);
       };
     }
   }
 
+  function openDeleteCharModal(charId) {
+    if (!isVerifiedOwnerActive()) {
+      showToast('Chỉ Chủ Web đã xác thực mới có quyền xóa nhân vật');
+      return;
+    }
+    const char = dbData.characters.find(c => c.id === charId);
+    if (!char) return;
+    const modalRoot = document.getElementById('modal-root');
+    modalRoot.innerHTML = `
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 class="modal-title" style="color:var(--danger-soft);">${svgIcon('trash', 17)} <span>Xác nhận xóa nhân vật</span></h3>
+          <button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>
+        </div>
+        <div class="modal-body">
+          <div class="notice-box notice-error">
+            Hành động này sẽ <strong>xóa vĩnh viễn</strong> nhân vật <strong>${escapeHtml(char.name)}</strong> khỏi danh sách và không thể hoàn tác.
+          </div>
+          <div class="field-group">
+            <label class="field-label">Gõ chính xác tên nhân vật <strong style="color:#fff;">${escapeHtml(char.name)}</strong> để xác nhận:</label>
+            <input type="text" id="del-char-confirm-input" class="input-clean" placeholder="Nhập đúng: ${escapeHtml(char.name)}">
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <button class="btn-soft" data-action="close-modal" type="button">Hủy bỏ</button>
+            <button class="btn-danger-soft" id="btn-confirm-delete-char" disabled style="opacity:0.45;cursor:not-allowed;" type="button">
+              ${svgIcon('trash', 14)} <span>Xác nhận xóa vĩnh viễn</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    modalRoot.classList.remove('hidden');
+
+    const inp = document.getElementById('del-char-confirm-input');
+    const confirmBtn = document.getElementById('btn-confirm-delete-char');
+    setTimeout(() => inp && inp.focus(), 60);
+
+    inp.oninput = () => {
+      const matched = inp.value.trim() === char.name.trim();
+      confirmBtn.disabled = !matched;
+      confirmBtn.style.opacity = matched ? '1' : '0.45';
+      confirmBtn.style.cursor = matched ? 'pointer' : 'not-allowed';
+    };
+
+    confirmBtn.onclick = async () => {
+      if (inp.value.trim() !== char.name.trim()) {
+        SoundFX.error();
+        showToast('Tên xác nhận chưa khớp chính xác');
+        return;
+      }
+      SoundFX.click();
+      dbData.characters = dbData.characters.filter(c => c.id !== char.id);
+      if (state.selectedCharId === char.id) state.selectedCharId = null;
+      await savePersistedData();
+      closeModal();
+      showToast(`Đã xóa nhân vật "${char.name}"`);
+      renderAll();
+    };
+  }
+
   function openCategoryModal() {
+    if (!isVerifiedOwnerActive()) return;
     const modalRoot = document.getElementById('modal-root');
     function renderCatBody() {
       modalRoot.innerHTML = `
@@ -4167,6 +4924,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   }
 
   function openOwnerYoutubeModal() {
+    if (!isVerifiedOwnerActive()) return;
     const modalRoot = document.getElementById('modal-root');
     modalRoot.innerHTML = `
       <div class="modal-card">
@@ -4243,7 +5001,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
             <div style="text-align:center;margin-bottom:14px;">
               <div style="font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">${escapeHtml(char.category)}</div>
-              <div style="font-family:var(--font-serif);font-size:24px;font-weight:600;color:#eef3ff;">${escapeHtml(char.name)}</div>
+              <div style="font-family:var(--font-serif);font-size:26px;font-weight:600;letter-spacing:0.03em;color:#e9efff;text-shadow:0 0 16px rgba(148,178,255,0.26);">${escapeHtml(char.name)}</div>
               ${char.loveQuote ? `<div style="font-family:var(--font-serif);font-style:italic;font-size:15px;color:#c7d5f7;margin-top:4px;">"${escapeHtml(char.loveQuote)}"</div>` : ''}
             </div>
 
@@ -4284,7 +5042,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const query = state.searchQuery.trim().toLowerCase();
 
     let list = dbData.characters.filter(c => {
-      if (archiveOnly) return isCharUnlockedForUser(c, uidCur);
+      if (archiveOnly) return isCharEffectivelyUnlocked(c, uidCur);
       if (state.activeCategory !== 'Tất cả' && c.category !== state.activeCategory) return false;
       if (query && !c.name.toLowerCase().includes(query) && !c.plot.toLowerCase().includes(query) && !(c.loveQuote || '').toLowerCase().includes(query)) return false;
       return true;
@@ -4294,7 +5052,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const draftChar = draft ? dbData.characters.find(c => c.id === draft.charId) : null;
 
     const cardsHtml = list.length ? list.map(char => {
-      const unlocked = isCharUnlockedForUser(char, uidCur);
+      const unlocked = isCharEffectivelyUnlocked(char, uidCur);
       const hiddenActive = isHiddenCharEffectiveHiddenForUser(char);
       const loveCount = Array.isArray(char.unlockedUserIds) ? char.unlockedUserIds.length : 0;
 
@@ -4303,16 +5061,23 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           <div class="char-thumb-wrap">
             <img src="${escapeHtml(char.image)}" alt="${escapeHtml(char.name)}" loading="lazy">
             <span class="char-badge-top">${escapeHtml(char.category)}</span>
-            ${unlocked
-              ? `<span class="char-badge-status badge-unlocked">${svgIcon('check', 11)} Đã mở khóa</span>`
-              : (hiddenActive
-                ? `<span class="char-badge-status badge-hidden-char">${svgIcon('discord', 11)} Kín</span>`
-                : '')}
+            ${char.isFixMode
+              ? `<span class="char-badge-status badge-fix-char">${svgIcon('lock', 11)} Đang Fix</span>`
+              : (unlocked
+                ? `<span class="char-badge-status badge-unlocked">${svgIcon('check', 11)} Đã mở khóa</span>`
+                : (hiddenActive
+                  ? `<span class="char-badge-status badge-hidden-char">${svgIcon('discord', 11)} Kín</span>`
+                  : ''))}
           </div>
           <div class="char-card-body">
             <h3 class="char-card-title">
               <span>${escapeHtml(char.name)}</span>
-              ${state.ownerMode ? `<button class="icon-btn-circle" style="width:28px;height:28px;" data-edit-char="${escapeHtml(char.id)}" title="Sửa" type="button">${svgIcon('edit', 13)}</button>` : ''}
+              ${isVerifiedOwnerActive() ? `
+                <span style="display:inline-flex;gap:5px;">
+                  <button class="icon-btn-circle" style="width:28px;height:28px;" data-edit-char="${escapeHtml(char.id)}" title="Sửa" type="button">${svgIcon('edit', 13)}</button>
+                  <button class="icon-btn-circle" style="width:28px;height:28px;color:var(--danger-soft);" data-delete-char="${escapeHtml(char.id)}" title="Xóa" type="button">${svgIcon('trash', 13)}</button>
+                </span>
+              ` : ''}
             </h3>
             <p class="char-card-quote">${escapeHtml(char.loveQuote || char.plot)}</p>
             <div class="char-card-meta">
@@ -4337,7 +5102,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const pageList = list.slice((state.currentPage - 1) * perPage, state.currentPage * perPage);
 
     const pagedCardsHtml = pageList.length ? pageList.map(char => {
-      const unlocked = isCharUnlockedForUser(char, uidCur);
+      const unlocked = isCharEffectivelyUnlocked(char, uidCur);
       const hiddenActive = isHiddenCharEffectiveHiddenForUser(char);
       const loveCount = Array.isArray(char.unlockedUserIds) ? char.unlockedUserIds.length : 0;
 
@@ -4346,16 +5111,23 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           <div class="char-thumb-wrap">
             <img src="${escapeHtml(char.image)}" alt="${escapeHtml(char.name)}" loading="lazy">
             <span class="char-badge-top">${escapeHtml(char.category)}</span>
-            ${unlocked
-              ? `<span class="char-badge-status badge-unlocked">${svgIcon('check', 11)} Đã mở khóa</span>`
-              : (hiddenActive
-                ? `<span class="char-badge-status badge-hidden-char">${svgIcon('discord', 11)} Kín</span>`
-                : '')}
+            ${char.isFixMode
+              ? `<span class="char-badge-status badge-fix-char">${svgIcon('lock', 11)} Đang Fix</span>`
+              : (unlocked
+                ? `<span class="char-badge-status badge-unlocked">${svgIcon('check', 11)} Đã mở khóa</span>`
+                : (hiddenActive
+                  ? `<span class="char-badge-status badge-hidden-char">${svgIcon('discord', 11)} Kín</span>`
+                  : ''))}
           </div>
           <div class="char-card-body">
             <h3 class="char-card-title">
               <span>${escapeHtml(char.name)}</span>
-              ${state.ownerMode ? `<button class="icon-btn-circle" style="width:28px;height:28px;" data-edit-char="${escapeHtml(char.id)}" title="Sửa" type="button">${svgIcon('edit', 13)}</button>` : ''}
+              ${isVerifiedOwnerActive() ? `
+                <span style="display:inline-flex;gap:5px;">
+                  <button class="icon-btn-circle" style="width:28px;height:28px;" data-edit-char="${escapeHtml(char.id)}" title="Sửa" type="button">${svgIcon('edit', 13)}</button>
+                  <button class="icon-btn-circle" style="width:28px;height:28px;color:var(--danger-soft);" data-delete-char="${escapeHtml(char.id)}" title="Xóa" type="button">${svgIcon('trash', 13)}</button>
+                </span>
+              ` : ''}
             </h3>
             <p class="char-card-quote">${escapeHtml(char.loveQuote || char.plot)}</p>
             <div class="char-card-meta">
@@ -4384,7 +5156,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const cats = ['Tất cả', ...dbData.categories];
 
     return `
-      ${(draft && draftChar) ? `
+      ${(draft && draftChar && !draftChar.isFixMode) ? `
         <div class="draft-resume-bar">
           <span>${svgIcon('sparkle', 14)} Bạn đang làm dở thủ tục gặp gỡ <strong>${escapeHtml(draftChar.name)}</strong> (Mã: <strong>${escapeHtml(draft.oneTimeCode || 'Đang soạn')}</strong>)</span>
           <button class="btn-primary" style="padding:6px 12px;font-size:12px;" data-resume-verify="${escapeHtml(draftChar.id)}" type="button">Tiếp tục ngay</button>
@@ -4397,7 +5169,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             <h2>${archiveOnly ? 'Lưu Trữ Vĩnh Viễn' : 'Gặp Gỡ Người Thương'}</h2>
             <p>${archiveOnly ? 'Những nhân vật bạn đã mở khóa thành công và có thể truy cập bất cứ lúc nào.' : 'Chọn một nhân vật bạn yêu thích để khám phá plot và gửi lời thương.'}</p>
           </div>
-          ${state.ownerMode && !archiveOnly ? `
+          ${isVerifiedOwnerActive() && !archiveOnly ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn-soft" id="rail-btn-yt" type="button">${svgIcon('music', 14)} <span>Nhạc YouTube</span></button>
               <button class="btn-soft" id="btn-manage-cats" type="button">${svgIcon('tag', 14)} <span>Thể loại</span></button>
@@ -4422,8 +5194,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   function renderCharacterDetailView(char) {
     const user = getCurrentUser();
     const uidCur = user ? user.id : null;
-    const unlocked = isCharUnlockedForUser(char, uidCur);
+    const unlocked = isCharEffectivelyUnlocked(char, uidCur);
     const hiddenActive = isHiddenCharEffectiveHiddenForUser(char);
+    const fixActive = Boolean(char.isFixMode);
     const loveCount = Array.isArray(char.unlockedUserIds) ? char.unlockedUserIds.length : 0;
     const charComments = dbData.comments.filter(c => c.charId === char.id);
     const pendingSupport = uidCur && dbData.supportRequests.find(s => s.charId === char.id && s.userId === uidCur && s.status === 'pending');
@@ -4449,12 +5222,12 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         <div class="cmt-item" data-cmt-id="${escapeHtml(cmt.id)}">
           <div class="cmt-top">
             <span class="cmt-author">
-              <span class="user-avatar-dot" style="width:22px;height:22px;font-size:10px;">${escapeHtml((cmt.authorName || 'N').charAt(0).toUpperCase())}</span>
+              ${svgIcon('star', 11)}
               <span>${escapeHtml(cmt.authorName)}</span>
             </span>
             <div style="display:flex;align-items:center;gap:8px;">
               <span class="cmt-time">${formatTimeAgo(cmt.createdAt)}</span>
-              ${(state.ownerMode || (uidCur && cmt.userId === uidCur)) ? `<button class="cmt-action-btn" data-del-cmt="${escapeHtml(cmt.id)}" title="Xóa bình luận" type="button">${svgIcon('trash', 13)}</button>` : ''}
+              ${(isVerifiedOwnerActive() || (uidCur && cmt.userId === uidCur)) ? `<button class="cmt-action-btn" data-del-cmt="${escapeHtml(cmt.id)}" title="Xóa bình luận" type="button">${svgIcon('trash', 13)}</button>` : ''}
             </div>
           </div>
 
@@ -4524,8 +5297,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
           <div class="img3-center-pills">
             <span class="img3-pill-badge">
-              ${svgIcon(unlocked ? 'unlock' : (hiddenActive ? 'discord' : 'sparkle'), 13)}
-              <span>${unlocked ? 'Đã mở vĩnh viễn' : (hiddenActive ? 'Nhân vật kín' : escapeHtml(char.category))}</span>
+              ${svgIcon(fixActive ? 'lock' : (unlocked ? 'unlock' : (hiddenActive ? 'discord' : 'sparkle')), 13)}
+              <span>${fixActive ? 'Đang bảo trì (Fix)' : (unlocked ? 'Đã mở vĩnh viễn' : (hiddenActive ? 'Nhân vật kín' : escapeHtml(char.category)))}</span>
             </span>
             <button class="img3-btn-return" id="btn-back-to-list" type="button">
               ${svgIcon('back', 14)}
@@ -4595,33 +5368,59 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             </div>
           ` : ''}
 
+          ${fixActive ? `
+            <div class="notice-box notice-warn" style="width:100%;max-width:640px;">
+              <strong>Thông báo bảo trì:</strong> Nhân vật hiện đang chuyển sang <strong>Chế độ Fix</strong> — tạm đóng nút duyệt và khóa toàn bộ liên kết (kể cả bạn đã mở khóa trước đó) cho đến khi Palette mở lại trạng thái <strong>Không ẩn</strong>.
+            </div>
+          ` : ''}
+
           <div class="detail-cta-row">
             <button class="btn-soft" data-open-overview="${escapeHtml(char.id)}" style="padding:11px 20px;border-radius:999px;" type="button">
               ${svgIcon('scroll', 15)} <span>Xem sơ lược</span>
             </button>
 
-            ${unlocked ? `
-              <a class="btn-link-big unlocked" href="${escapeHtml(char.secretLink || '#')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                ${svgIcon('unlock', 16)} <span>Mở Link Người Thương Vĩnh Viễn</span>
-              </a>
+            ${fixActive ? `
+              <span class="btn-fix-locked">
+                ${svgIcon('lock', 16)} <span>Đang trong chế độ Fix (Tạm đóng)</span>
+              </span>
+            ` : (unlocked ? `
+              <div class="unlocked-link-wrap">
+                <a class="btn-link-big unlocked" href="${escapeHtml(char.secretLink || '#')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                  ${svgIcon('unlock', 16)} <span>Mở Link Người Thương Vĩnh Viễn</span>
+                </a>
+                <p class="link-respect-note">Vui lòng giữ link cho riêng mình, hãy tôn trọng creator và không share cho người khác nhé.</p>
+              </div>
             ` : (hiddenActive ? `
-              <a class="btn-link-big btn-discord" href="${escapeHtml(char.discordUrl || dbData.discordDefaultUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
-                ${svgIcon('discord', 17)} <span>Tham Gia Discord Để Lấy Link</span>
-              </a>
+              <div class="discord-join-wrap">
+                <a class="btn-link-big btn-discord" href="${escapeHtml(char.discordUrl || 'https://discord.gg/6aS465u3s8')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+                  ${svgIcon('discord', 17)} <span>Join Discord để lấy link người thương này</span>
+                </a>
+                <p class="discord-caption-note">Hãy vào kênh <strong>Phác Thảo Người Thương</strong> nhé.</p>
+              </div>
             ` : `
               <button class="btn-link-big" data-start-verify="${escapeHtml(char.id)}" type="button">
                 ${svgIcon('sparkle', 16)} <span>Bắt Đầu Thủ Tục Lấy Link</span>
               </button>
-            `)}
+            `))}
 
-            ${state.ownerMode ? `
+            ${isVerifiedOwnerActive() ? `
               <button class="btn-soft" data-edit-char="${escapeHtml(char.id)}" type="button">${svgIcon('edit', 14)} <span>Chỉnh sửa</span></button>
+              <button class="btn-danger-soft" data-delete-char="${escapeHtml(char.id)}" style="padding:9px 14px;border-radius:12px;" type="button">${svgIcon('trash', 14)} <span>Xóa nhân vật</span></button>
             ` : ''}
           </div>
 
-          ${state.ownerMode && char.isHidden ? `
+          ${isVerifiedOwnerActive() ? `
+            <div class="owner-quick-mode-bar">
+              <span style="font-size:12px;color:var(--text-sub);margin-right:4px;">Chuyển nhanh chế độ:</span>
+              <button class="cat-pill ${(!char.isHidden && !char.isFixMode) ? 'active' : ''}" data-quick-mode="${escapeHtml(char.id)}|public" type="button">Không ẩn</button>
+              <button class="cat-pill ${(char.isHidden && !char.isFixMode) ? 'active' : ''}" data-quick-mode="${escapeHtml(char.id)}|hidden" type="button">Ẩn (Discord)</button>
+              <button class="cat-pill ${char.isFixMode ? 'active' : ''}" data-quick-mode="${escapeHtml(char.id)}|fix" type="button">Chế độ Fix</button>
+            </div>
+          ` : ''}
+
+          ${isVerifiedOwnerActive() && char.isHidden && !char.isFixMode ? `
             <div class="notice-box notice-info" style="width:100%;max-width:640px;text-align:left;">
-              <div style="font-weight:600;margin-bottom:6px;">Link riêng tự động cho nhân vật ẩn (Gắn lên Discord):</div>
+              <div style="font-weight:600;margin-bottom:6px;">Link riêng tự động cho nhân vật ẩn (Gắn lên kênh Phác Thảo Người Thương trên Discord):</div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <input type="text" class="input-clean" style="flex:1;min-width:200px;font-family:var(--font-mono);font-size:11.5px;" value="${escapeHtml(privateLink)}" readonly>
                 <button class="btn-primary" data-copy-text="${escapeHtml(privateLink)}" type="button">${svgIcon('copy', 14)} <span>Sao chép link riêng</span></button>
@@ -4652,34 +5451,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     `;
   }
 
-  /* ==================== GUIDE VIEW ==================== */
-  function renderGuideView() {
-    return `
-      <div class="guide-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
-          <h2 style="margin:0;font-family:var(--font-serif);font-size:28px;color:var(--text-main);display:flex;align-items:center;gap:10px;">
-            ${svgIcon('scroll', 22)}
-            <span>Hướng Dẫn Lấy Link</span>
-          </h2>
-          ${state.ownerMode ? `<button class="btn-soft" id="btn-toggle-edit-guide" type="button">${svgIcon('edit', 14)} <span>Chỉnh sửa hướng dẫn</span></button>` : ''}
-        </div>
-        <div class="guide-content" id="guide-display-text">${escapeHtml(dbData.guideText)}</div>
-        ${state.ownerMode ? `
-          <div id="guide-editor-wrap" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
-            <textarea id="guide-edit-textarea" class="textarea-clean" style="min-height:220px;">${escapeHtml(dbData.guideText)}</textarea>
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-              <button class="btn-primary" id="btn-save-guide" type="button">${svgIcon('check', 15)} <span>Lưu hướng dẫn</span></button>
-            </div>
-          </div>
-        ` : ''}
-      </div>
-    `;
-  }
-
   /* ==================== OWNER NOTIFICATIONS VIEW ==================== */
   function renderNotificationsView() {
-    if (!state.ownerMode) {
-      return `<div class="notice-box notice-info">Mục này chỉ dành cho Chủ Web.</div>`;
+    if (!isVerifiedOwnerActive()) {
+      return `<div class="notice-box notice-info">Mục này chỉ dành cho Chủ Web đã xác thực.</div>`;
     }
 
     const totalUsers = dbData.registeredUsers.length;
@@ -4765,10 +5540,13 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       }).join('') : `<div class="notice-box notice-info">Chưa có bình luận nào được gửi lên.</div>`;
     } else if (state.notifTab === 'users') {
       tabBody = dbData.registeredUsers.map(u => `
-        <div class="log-card" style="flex-direction:row;align-items:center;justify-content:space-between;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span class="user-avatar-dot">${escapeHtml((u.name || 'N').charAt(0).toUpperCase())}</span>
-            <strong>${escapeHtml(u.name)}</strong>
+        <div class="log-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong>${escapeHtml(u.name)}</strong>
+              ${u.role === 'owner' ? `<span class="status-tag tag-pass">Chủ Web</span>` : ''}
+            </div>
+            <span style="font-size:11.5px;color:var(--text-sub);">${escapeHtml(u.email || 'Chưa gắn Gmail')}</span>
           </div>
           <span style="font-size:12px;color:var(--text-dim);">Đăng ký ${formatTimeAgo(u.createdAt)}</span>
         </div>
@@ -4818,7 +5596,10 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   /* ==================== CORE RENDER & NAVIGATION ==================== */
   function updateOwnerBadges() {
-    const ownerOn = state.ownerMode;
+    const isOwnerAccount = isVerifiedOwnerAccount();
+    const ownerOn = isVerifiedOwnerActive();
+    document.getElementById('btn-toggle-owner').classList.toggle('hidden', !isOwnerAccount);
+    document.getElementById('mob-btn-owner').classList.toggle('hidden', !isOwnerAccount);
     document.getElementById('nav-owner-notif').classList.toggle('hidden', !ownerOn);
     document.getElementById('mob-nav-notif').classList.toggle('hidden', !ownerOn);
     document.getElementById('btn-owner-music-top').classList.toggle('hidden', !ownerOn);
@@ -4843,7 +5624,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     const user = getCurrentUser();
     const uidCur = user ? user.id : null;
-    const unlockedCount = dbData.characters.filter(c => isCharUnlockedForUser(c, uidCur)).length;
+    const unlockedCount = dbData.characters.filter(c => isCharEffectivelyUnlocked(c, uidCur)).length;
     const archBadge = document.getElementById('archive-count-badge');
     if (unlockedCount > 0) {
       archBadge.textContent = unlockedCount;
@@ -4855,8 +5636,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   function renderAll() {
     const user = getCurrentUser();
-    document.getElementById('user-name-label').textContent = user ? user.name : 'Đăng ký tên';
-    document.getElementById('user-avatar-initial').textContent = user ? user.name.charAt(0).toUpperCase() : 'B';
+    document.getElementById('user-name-label').textContent = user ? user.name : 'Chưa đăng ký';
 
     document.getElementById('btn-toggle-sfx').classList.toggle('is-on', state.sfxEnabled);
     updateOwnerBadges();
@@ -4868,12 +5648,34 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     const titleEl = document.getElementById('topbar-title');
     const subEl = document.getElementById('topbar-sub');
+    const backLblEl = document.getElementById('topbar-back-label');
     const searchWrap = document.getElementById('topbar-search-wrap');
     const workspace = document.getElementById('workspace');
+
+    if (state.currentNav === 'guide') state.currentNav = 'characters';
+
+    if (!user) {
+      if (backLblEl) backLblEl.textContent = 'Trang bìa';
+      titleEl.textContent = 'Xác Thực Tài Khoản';
+      subEl.textContent = '· Yêu cầu đăng ký';
+      searchWrap.classList.add('hidden');
+      workspace.innerHTML = `
+        <div class="notice-box notice-info" style="max-width:460px;margin:48px auto;text-align:center;padding:26px;">
+          <div style="margin-bottom:10px;color:var(--accent-bright);">${svgIcon('lock', 26)}</div>
+          <h3 style="margin:0 0 8px;font-family:var(--font-serif);font-size:22px;">Vui lòng hoàn tất đăng ký</h3>
+          <p style="margin:0 0 14px;color:var(--text-sub);">Bạn cần đăng ký Tên tài khoản, Gmail và Mật khẩu để truy cập lưu trữ Người Thương.</p>
+          <button class="btn-primary" id="btn-reopen-auth-gate" type="button">Mở khung đăng ký</button>
+        </div>
+      `;
+      const reopenBtn = document.getElementById('btn-reopen-auth-gate');
+      if (reopenBtn) reopenBtn.onclick = () => openUserRegisterModal(false);
+      return;
+    }
 
     if (state.selectedCharId) {
       const char = dbData.characters.find(c => c.id === state.selectedCharId);
       if (char) {
+        if (backLblEl) backLblEl.textContent = state.currentNav === 'archive' ? 'Lưu Trữ' : 'Người Thương';
         titleEl.textContent = char.name;
         subEl.textContent = '· Chi tiết nhân vật';
         searchWrap.classList.add('hidden');
@@ -4888,18 +5690,17 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     searchWrap.classList.toggle('hidden', state.currentNav !== 'characters');
 
     if (state.currentNav === 'characters') {
+      if (backLblEl) backLblEl.textContent = 'Trang bìa';
       titleEl.textContent = 'Người Thương';
       subEl.textContent = '· Khám phá nhân vật';
       workspace.innerHTML = renderCharactersGridView(false);
     } else if (state.currentNav === 'archive') {
+      if (backLblEl) backLblEl.textContent = 'Người Thương';
       titleEl.textContent = 'Lưu Trữ';
       subEl.textContent = '· Đã mở khóa vĩnh viễn';
       workspace.innerHTML = renderCharactersGridView(true);
-    } else if (state.currentNav === 'guide') {
-      titleEl.textContent = 'Hướng Dẫn';
-      subEl.textContent = '· Thủ tục gặp gỡ người thương';
-      workspace.innerHTML = renderGuideView();
     } else if (state.currentNav === 'notifications') {
+      if (backLblEl) backLblEl.textContent = 'Người Thương';
       titleEl.textContent = 'Thông Báo';
       subEl.textContent = '· Bảng điều khiển chủ web';
       workspace.innerHTML = renderNotificationsView();
@@ -4935,16 +5736,66 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     setTimeout(() => landing.classList.add('hidden'), 650);
     shell.classList.add('visible');
     renderAll();
+    if (!getCurrentUser()) {
+      setTimeout(() => openUserRegisterModal(false), 320);
+    }
+  }
+
+  function exitToLanding() {
+    state.enteredApp = false;
+    state.selectedCharId = null;
+    state.currentNav = 'characters';
+    const landing = document.getElementById('landing-screen');
+    const shell = document.getElementById('app-shell');
+    shell.classList.remove('visible');
+    landing.classList.remove('hidden');
+    requestAnimationFrame(() => landing.classList.remove('fade-out'));
   }
 
   /* ==================== GLOBAL EVENT DELEGATION ==================== */
   document.addEventListener('click', async (e) => {
     const target = e.target;
 
-    // Close modal when clicking close button or dark backdrop
+    // Close modal when clicking close button or dark backdrop (locked if not registered yet)
     if (target.id === 'modal-root' || target.closest('[data-action="close-modal"]')) {
+      if (!getCurrentUser()) return;
       SoundFX.click();
       closeModal();
+      return;
+    }
+
+    // Delete character button (opens typed-name confirmation modal)
+    const delCharBtn = target.closest('[data-delete-char]');
+    if (delCharBtn) {
+      e.stopPropagation();
+      if (!isVerifiedOwnerActive()) return;
+      SoundFX.click();
+      openDeleteCharModal(delCharBtn.getAttribute('data-delete-char'));
+      return;
+    }
+
+    // Quick switch mode (public / hidden / fix) for Owner
+    const quickModeBtn = target.closest('[data-quick-mode]');
+    if (quickModeBtn) {
+      if (!isVerifiedOwnerActive()) return;
+      SoundFX.click();
+      const [cId, mVal] = quickModeBtn.getAttribute('data-quick-mode').split('|');
+      const targetChar = dbData.characters.find(c => c.id === cId);
+      if (targetChar) {
+        targetChar.isHidden = (mVal === 'hidden');
+        targetChar.isFixMode = (mVal === 'fix');
+        if (!targetChar.privateKey) targetChar.privateKey = genPrivateKey();
+        if (!targetChar.discordUrl) targetChar.discordUrl = 'https://discord.gg/6aS465u3s8';
+        await savePersistedData();
+        showToast(
+          mVal === 'fix'
+            ? `Đã bật Chế độ Fix cho ${targetChar.name}`
+            : (mVal === 'hidden'
+              ? `Đã chuyển ${targetChar.name} sang chế độ Ẩn (Discord)`
+              : `Đã mở lại ${targetChar.name} sang chế độ Không ẩn`)
+        );
+        renderAll();
+      }
       return;
     }
 
@@ -4952,19 +5803,43 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     const editBtn = target.closest('[data-edit-char]');
     if (editBtn) {
       e.stopPropagation();
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       openCharEditorModal(editBtn.getAttribute('data-edit-char'));
       return;
     }
 
-    // Open character detail
+    // Open character detail (keeps currentNav so returning goes to the exact previous layer)
     const openCharBtn = target.closest('[data-open-char]');
     if (openCharBtn) {
       SoundFX.click();
       state.selectedCharId = openCharBtn.getAttribute('data-open-char');
-      state.currentNav = 'characters';
+      if (state.currentNav === 'notifications') state.currentNav = 'characters';
       renderAll();
       document.getElementById('workspace').scrollTop = 0;
+      return;
+    }
+
+    // Back 1 layer from Topbar Back button
+    if (target.closest('#btn-topbar-back')) {
+      SoundFX.click();
+      if (state.selectedCharId) {
+        state.selectedCharId = null;
+        renderAll();
+      } else if (state.currentNav !== 'characters') {
+        state.currentNav = 'characters';
+        state.currentPage = 1;
+        renderAll();
+      } else {
+        exitToLanding();
+      }
+      return;
+    }
+
+    // Back directly to Landing Screen from Sidebar button
+    if (target.closest('#btn-back-landing')) {
+      SoundFX.click();
+      exitToLanding();
       return;
     }
 
@@ -5007,23 +5882,27 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    // Owner buttons
+    // Owner buttons (strictly verified)
     if (target.closest('#btn-create-char')) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       openCharEditorModal(null);
       return;
     }
     if (target.closest('#btn-manage-cats')) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       openCategoryModal();
       return;
     }
     if (target.closest('#btn-owner-music-top') || target.closest('#rail-btn-yt') || target.closest('#btn-notif-yt')) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       openOwnerYoutubeModal();
       return;
     }
     if (target.closest('#btn-owner-bell-top')) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       state.currentNav = 'notifications';
       state.selectedCharId = null;
@@ -5031,24 +5910,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    // Guide edit & save (Owner only)
-    if (target.closest('#btn-toggle-edit-guide')) {
-      SoundFX.click();
-      const wrap = document.getElementById('guide-editor-wrap');
-      if (wrap) wrap.classList.toggle('hidden');
-      return;
-    }
-    if (target.closest('#btn-save-guide')) {
-      const ta = document.getElementById('guide-edit-textarea');
-      if (ta) {
-        dbData.guideText = ta.value;
-        SoundFX.chime();
-        await savePersistedData();
-        showToast('Đã lưu hướng dẫn mới');
-        renderAll();
-      }
-      return;
-    }
+     
 
     // Open decorated overview modal ("Xem sơ lược")
     const overviewBtn = target.closest('[data-open-overview]');
@@ -5220,11 +6082,14 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return;
     }
 
-    // Delete comment
+    // Delete comment (Owner or comment author only)
     const delCmtBtn = target.closest('[data-del-cmt]');
     if (delCmtBtn) {
-      SoundFX.click();
       const cmtId = delCmtBtn.getAttribute('data-del-cmt');
+      const targetCmt = dbData.comments.find(c => c.id === cmtId);
+      if (!targetCmt) return;
+      if (!isVerifiedOwnerActive() && targetCmt.userId !== state.currentUserId) return;
+      SoundFX.click();
       dbData.comments = dbData.comments.filter(c => c.id !== cmtId);
       await savePersistedData();
       renderAll();
@@ -5242,6 +6107,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     const delVlogBtn = target.closest('[data-del-vlog]');
     if (delVlogBtn) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       const id = delVlogBtn.getAttribute('data-del-vlog');
       dbData.verificationLogs = dbData.verificationLogs.filter(v => v.id !== id);
@@ -5252,6 +6118,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     const approveSupBtn = target.closest('[data-approve-support]');
     if (approveSupBtn) {
+      if (!isVerifiedOwnerActive()) return;
       const id = approveSupBtn.getAttribute('data-approve-support');
       const req = dbData.supportRequests.find(s => s.id === id);
       if (req) {
@@ -5285,6 +6152,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     const rejectSupBtn = target.closest('[data-reject-support]');
     if (rejectSupBtn) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       const id = rejectSupBtn.getAttribute('data-reject-support');
       const req = dbData.supportRequests.find(s => s.id === id);
@@ -5296,6 +6164,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
     const delSupBtn = target.closest('[data-del-support]');
     if (delSupBtn) {
+      if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
       const id = delSupBtn.getAttribute('data-del-support');
       dbData.supportRequests = dbData.supportRequests.filter(s => s.id !== id);
@@ -5308,9 +6177,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   document.getElementById('btn-enter-app').onclick = () => {
     SoundFX.chime();
     enterDashboardImmediate();
-    if (!getCurrentUser()) {
-      setTimeout(() => openUserRegisterModal(true), 420);
-    }
   };
 
   document.getElementById('btn-toggle-sfx').onclick = () => {
@@ -5321,12 +6187,17 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   };
 
   function toggleOwnerMode() {
+    if (!isVerifiedOwnerAccount()) {
+      SoundFX.error();
+      showToast('Chức năng này chỉ dành riêng cho Chủ Web');
+      return;
+    }
     SoundFX.click();
     state.ownerMode = !state.ownerMode;
     if (!state.ownerMode && state.currentNav === 'notifications') {
       state.currentNav = 'characters';
     }
-    showToast(state.ownerMode ? 'Đã bật chế độ Chủ Web' : 'Đã chuyển về chế độ Người Dùng');
+    showToast(state.ownerMode ? 'Đã bật chế độ Chủ Web' : 'Đã tạm chuyển sang góc nhìn Người Dùng');
     renderAll();
   }
 
@@ -5339,7 +6210,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   document.getElementById('btn-user-profile').onclick = () => {
     SoundFX.click();
-    openUserRegisterModal(true);
+    openUserRegisterModal(Boolean(getCurrentUser()));
   };
 
   document.getElementById('search-input').addEventListener('input', (e) => {
