@@ -3423,6 +3423,61 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
   }
 
+  async function pushAllLocalToFirebaseChunked(showAlert = true) {
+    try {
+      if (showAlert) showToast('Đang đẩy toàn bộ dữ liệu lên Firebase...', 5000);
+      await fbRequest('config', 'PUT', getConfigPayload(), 20000);
+
+      for (const c of toArraySafe(dbData.characters)) {
+        await fbRequest(`characters/${safeFbKey(c.id)}`, 'PUT', serializeCharForFb(c), 20000);
+        const uids = toArraySafe(c.unlockedUserIds);
+        if (uids.length > 0) {
+          const uMap = {};
+          uids.forEach(u => { uMap[safeFbKey(u)] = true; });
+          await fbRequest(`unlocks/${safeFbKey(c.id)}`, 'PATCH', uMap, 20000);
+        }
+      }
+
+      for (const u of toArraySafe(dbData.registeredUsers)) {
+        await fbRequest(`registeredUsers/${safeFbKey(u.id)}`, 'PUT', u, 20000);
+      }
+
+      for (const cmt of toArraySafe(dbData.comments)) {
+        await fbRequest(`comments/${safeFbKey(cmt.id)}`, 'PUT', serializeCommentForFb(cmt), 20000);
+      }
+
+      for (const l of toArraySafe(dbData.verificationLogs)) {
+        await fbRequest(`verificationLogs/${safeFbKey(l.id)}`, 'PUT', l, 20000);
+      }
+
+      for (const s of toArraySafe(dbData.supportRequests)) {
+        await fbRequest(`supportRequests/${safeFbKey(s.id)}`, 'PUT', s, 20000);
+      }
+
+      if (toArraySafe(dbData.usedCodes).length > 0) {
+        const cMap = {};
+        toArraySafe(dbData.usedCodes).forEach(code => { cMap[safeFbKey(code)] = true; });
+        await fbRequest('usedCodes', 'PATCH', cMap, 20000);
+      }
+
+      savePendingOps([]);
+      setPendingSync(false);
+      _lastRemoteHash = computeFastSyncDigest(dbData);
+      if (showAlert) {
+        SoundFX.success();
+        showToast(`Đã đồng bộ xong ${dbData.characters.length} nhân vật & ${dbData.registeredUsers.length} tài khoản lên Firebase!`, 4500);
+      }
+      return true;
+    } catch (err) {
+      console.error('Push to Firebase failed:', err);
+      if (showAlert) {
+        SoundFX.error();
+        showToast(`Lỗi đẩy lên Firebase: ${err.message || 'Kiểm tra lại Rules / mạng'}`, 5000);
+      }
+      return false;
+    }
+  }
+
   let _fbSyncPromise = null;
   let _lastRemoteHash = '';
   async function syncFromFirebase(shouldRender = false) {
@@ -3433,12 +3488,16 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         const remote = await fbRequest('', 'GET', undefined, 15000);
         if (remote === null) {
           if (hasCustomDbContent(dbData)) {
-            await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 20000);
+            await pushAllLocalToFirebaseChunked(false);
           }
           return true;
         }
         if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
           const parsedRemote = deserializeFirebaseSnapshot(remote);
+          if (hasCustomDbContent(dbData) && !hasCustomDbContent(parsedRemote)) {
+            await pushAllLocalToFirebaseChunked(false);
+            return true;
+          }
           reconcileAndHealData(parsedRemote, dbData, true);
           ensureOwnerAccountRecord();
 
@@ -6084,6 +6143,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           </div>
           ${isVerifiedOwnerActive() && !archiveOnly ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-soft" id="btn-force-fb-push" type="button">${svgIcon('sparkle', 14)} <span>Đẩy lên Firebase</span></button>
               <button class="btn-soft" id="rail-btn-yt" type="button">${svgIcon('music', 14)} <span>Nhạc YouTube</span></button>
               <button class="btn-soft" id="btn-manage-cats" type="button">${svgIcon('tag', 14)} <span>Thể loại</span></button>
               <button class="btn-primary" id="btn-create-char" type="button">${svgIcon('plus', 15)} <span>Tạo nhân vật</span></button>
@@ -6808,6 +6868,12 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
 
     // Owner buttons (strictly verified)
+    if (target.closest('#btn-force-fb-push')) {
+      if (!isVerifiedOwnerActive()) return;
+      SoundFX.click();
+      await pushAllLocalToFirebaseChunked(true);
+      return;
+    }
     if (target.closest('#btn-create-char')) {
       if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
