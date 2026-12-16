@@ -2544,16 +2544,12 @@ img { max-width: 100%; display: block; }
     let ctx = null;
     function getCtx() {
       if (!state.sfxEnabled) return null;
-      try {
-        if (!ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) ctx = new AudioCtx();
-        }
-        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
-        return ctx;
-      } catch (_) {
-        return null;
+      if (!ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) ctx = new AudioCtx();
       }
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
     }
     function tone(freq, dur = 0.08, type = 'sine', vol = 0.045, delay = 0) {
       const c = getCtx();
@@ -2694,6 +2690,7 @@ img { max-width: 100%; display: block; }
   const LOCAL_USER_KEY = 'vnm_current_user_id_v1';
   const SESSION_SIG_KEY = 'vnm_session_sig_v2';
   const AUTH_LOCK_KEY = 'vnm_auth_lock_v2';
+  const PENDING_SYNC_KEY = 'vnm_pending_sync_v1';
 
   const DEFAULT_DATA = {
     categories: ['Ngọt sủng', 'Hiện đại', 'Cổ trang', 'Fantasy', 'Ngược nhẹ'],
@@ -2803,7 +2800,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     ownerVerified: false,
     openVerifyModalCharId: null,
     activeVerification: null, // { charId, charName, pct, label }
-    lastVerifyOutcome: null   // { charId, charName, approved, ts }
+    lastVerifyOutcome: null,  // { charId, charName, approved, ts }
+    draftImages: {}           // Fallback lưu ảnh trong RAM nếu localStorage đầy
   };
 
   let idbInstance = null;
@@ -3034,7 +3032,29 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     return [];
   }
 
-  async function fbRequest(path, method = 'GET', bodyData = undefined, timeoutMs = 10000) {
+  function setPendingSync(flag) {
+    try {
+      if (flag) localStorage.setItem(PENDING_SYNC_KEY, '1');
+      else localStorage.removeItem(PENDING_SYNC_KEY);
+    } catch (_) {}
+  }
+
+  function hasPendingSync() {
+    try { return localStorage.getItem(PENDING_SYNC_KEY) === '1'; } catch (_) { return false; }
+  }
+
+  function hasCustomDbContent(data) {
+    if (!data || typeof data !== 'object') return false;
+    const sampleIds = new Set(['char_sample_1', 'char_sample_2']);
+    const chars = toArraySafe(data.characters);
+    const hasCustomChar = chars.some(c => c && !sampleIds.has(c.id)) || chars.length > 2;
+    const hasCustomUsers = toArraySafe(data.registeredUsers).length > 1;
+    const hasCustomCmts = toArraySafe(data.comments).length > 1;
+    const hasLogs = toArraySafe(data.verificationLogs).length > 0 || toArraySafe(data.supportRequests).length > 0;
+    return hasCustomChar || hasCustomUsers || hasCustomCmts || hasLogs;
+  }
+
+  async function fbRequest(path, method = 'GET', bodyData = undefined, timeoutMs = 25000) {
     const cleanPath = path ? `/${path.replace(/^\/+/, '')}` : '';
     const url = `${FIREBASE_DB_URL}/vnm${cleanPath}.json`;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -3048,7 +3068,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     try {
       const res = await fetch(url, opts);
       if (res.status === 401 || res.status === 403) {
-        showToast('Firebase từ chối quyền ghi/đọc! Hãy kiểm tra lại tab Rules trên Firebase.');
+        showToast('Firebase từ chối quyền ghi/đọc (401/403)! Hãy kiểm tra lại tab Rules trên Firebase.');
         throw new Error('Firebase permission denied');
       }
       if (!res.ok) throw new Error(`Firebase HTTP ${res.status}`);
@@ -3060,14 +3080,17 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   }
 
   function fbPut(path, data) {
-    return fbRequest(path, 'PUT', data).catch(err => {
+    return fbRequest(path, 'PUT', data, 25000).catch(err => {
       console.warn('Firebase PUT warning:', path, err);
+      setPendingSync(true);
+      showToast('Lưu ý: Chưa đồng bộ được lên Firebase (đã giữ bản sao an toàn trên máy).', 3500);
     });
   }
 
   function fbDelete(path) {
-    return fbRequest(path, 'DELETE').catch(err => {
+    return fbRequest(path, 'DELETE', undefined, 25000).catch(err => {
       console.warn('Firebase DELETE warning:', path, err);
+      setPendingSync(true);
     });
   }
 
@@ -3241,12 +3264,24 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     if (_fbSyncPromise) return _fbSyncPromise;
     _fbSyncPromise = (async () => {
       try {
-        const remote = await fbRequest('', 'GET');
+        if (hasPendingSync()) {
+          await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 25000);
+          setPendingSync(false);
+          _lastRemoteHash = sha256PureJs(JSON.stringify(buildFullFirebasePayload(dbData)));
+          return true;
+        }
+        const remote = await fbRequest('', 'GET', undefined, 15000);
         if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
+          const parsedRemote = deserializeFirebaseSnapshot(remote);
+          if (hasCustomDbContent(dbData) && !hasCustomDbContent(parsedRemote)) {
+            await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 25000);
+            setPendingSync(false);
+            return true;
+          }
           const nextHash = sha256PureJs(JSON.stringify(remote));
           const changed = nextHash !== _lastRemoteHash;
           _lastRemoteHash = nextHash;
-          dbData = deserializeFirebaseSnapshot(remote);
+          dbData = parsedRemote;
           ensureOwnerAccountRecord();
           await saveLocalCacheOnly();
           syncYouTubeFromData();
@@ -3291,7 +3326,56 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     await saveLocalCacheOnly();
   }
 
-  function restoreSavedUserSession() {
+  async function loadPersistedData() {
+    try {
+      idbInstance = await openIDB();
+      const saved = await new Promise((resolve, reject) => {
+        const tx = idbInstance.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      if (saved && typeof saved === 'object') {
+        dbData = Object.assign(structuredClone(DEFAULT_DATA), saved);
+      }
+    } catch (_) {
+      try {
+        const ls = localStorage.getItem(STATE_KEY);
+        if (ls) dbData = Object.assign(structuredClone(DEFAULT_DATA), JSON.parse(ls));
+      } catch (__) {}
+    }
+
+    ensureOwnerAccountRecord();
+
+    // Kéo dữ liệu mới nhất từ Firebase nhưng tuyệt đối bảo vệ dữ liệu local chưa kịp đồng bộ
+    try {
+      if (hasPendingSync()) {
+        await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 25000);
+        setPendingSync(false);
+        await saveLocalCacheOnly();
+      } else {
+        const remote = await fbRequest('', 'GET', undefined, 12000);
+        if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
+          const parsedRemote = deserializeFirebaseSnapshot(remote);
+          if (hasCustomDbContent(dbData) && !hasCustomDbContent(parsedRemote)) {
+            await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 25000);
+            await saveLocalCacheOnly();
+          } else {
+            _lastRemoteHash = sha256PureJs(JSON.stringify(remote));
+            dbData = parsedRemote;
+            ensureOwnerAccountRecord();
+            await saveLocalCacheOnly();
+          }
+        } else {
+          await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 25000);
+          await saveLocalCacheOnly();
+        }
+      }
+    } catch (err) {
+      console.warn('Initial Firebase sync fallback to local cache:', err);
+      await saveLocalCacheOnly();
+    }
+
     try {
       const granted = JSON.parse(localStorage.getItem('vnm_granted_hidden_v1') || '{}');
       if (granted && typeof granted === 'object') state.grantedHiddenChars = granted;
@@ -3313,70 +3397,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
         localStorage.removeItem(SESSION_SIG_KEY);
       } catch (_) {}
     }
-  }
-
-  async function syncInitialFirebaseInBackground() {
-    try {
-      const remote = await fbRequest('', 'GET', undefined, 10000);
-      if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
-        _lastRemoteHash = sha256PureJs(JSON.stringify(remote));
-        const hadUserBefore = Boolean(getCurrentUser());
-        dbData = deserializeFirebaseSnapshot(remote);
-        ensureOwnerAccountRecord();
-        restoreSavedUserSession();
-        await saveLocalCacheOnly();
-        syncYouTubeFromData();
-        checkPrivateLinkParams();
-        if (state.enteredApp) {
-          const modalRoot = document.getElementById('modal-root');
-          const modalOpen = modalRoot && !modalRoot.classList.contains('hidden');
-          if (!hadUserBefore && getCurrentUser() && modalOpen) {
-            closeModal();
-          }
-          if (!modalOpen || (!hadUserBefore && getCurrentUser())) {
-            const ws = document.getElementById('workspace');
-            const prevScroll = ws ? ws.scrollTop : 0;
-            renderAll();
-            if (ws) ws.scrollTop = prevScroll;
-          }
-        }
-      } else {
-        await fbRequest('', 'PUT', buildFullFirebasePayload(dbData), 12000);
-        await saveLocalCacheOnly();
-      }
-    } catch (err) {
-      console.warn('Initial Firebase sync fallback to local cache:', err);
-      await saveLocalCacheOnly();
-    }
-  }
-
-  async function loadPersistedData() {
-    try {
-      idbInstance = await Promise.race([
-        openIDB(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('IDB timeout')), 1200))
-      ]);
-      const saved = await Promise.race([
-        new Promise((resolve, reject) => {
-          const tx = idbInstance.transaction(STORE_NAME, 'readonly');
-          const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('IDB read timeout')), 1200))
-      ]);
-      if (saved && typeof saved === 'object') {
-        dbData = Object.assign(structuredClone(DEFAULT_DATA), saved);
-      }
-    } catch (_) {
-      try {
-        const ls = localStorage.getItem(STATE_KEY);
-        if (ls) dbData = Object.assign(structuredClone(DEFAULT_DATA), JSON.parse(ls));
-      } catch (__) {}
-    }
-
-    ensureOwnerAccountRecord();
-    restoreSavedUserSession();
     syncYouTubeFromData();
   }
 
@@ -3386,16 +3406,37 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   }
 
   function saveDraft(draft) {
+    if (!draft) {
+      state.draftImages = {};
+      try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+      return;
+    }
+    if (draft.charId) {
+      state.draftImages[draft.charId] = {
+        heartImage: draft.heartImage || '',
+        commentImage: draft.commentImage || ''
+      };
+    }
     try {
-      if (!draft) localStorage.removeItem(DRAFT_KEY);
-      else localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-    } catch (_) {}
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch (_) {
+      try {
+        const liteDraft = { ...draft, heartImage: '', commentImage: '' };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(liteDraft));
+      } catch (__) {}
+    }
   }
 
   function loadDraft() {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.charId && state.draftImages[parsed.charId]) {
+        if (!parsed.heartImage) parsed.heartImage = state.draftImages[parsed.charId].heartImage || '';
+        if (!parsed.commentImage) parsed.commentImage = state.draftImages[parsed.charId].commentImage || '';
+      }
+      return parsed;
     } catch (_) { return null; }
   }
 
@@ -5054,7 +5095,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           if (!file) return;
           try {
             showToast('Đang xử lý Ảnh 1 an toàn...');
-            const processed = await processUploadedImageSafe(file, 1200, 0.78);
+            const processed = await processUploadedImageSafe(file, 960, 0.72);
             draft.heartImage = processed.dataUrl;
             saveDraft(draft);
             SoundFX.click();
@@ -5074,7 +5115,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           if (!file) return;
           try {
             showToast('Đang xử lý Ảnh 2 an toàn...');
-            const processed = await processUploadedImageSafe(file, 1200, 0.78);
+            const processed = await processUploadedImageSafe(file, 960, 0.72);
             draft.commentImage = processed.dataUrl;
             saveDraft(draft);
             SoundFX.click();
@@ -5369,7 +5410,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       const f = e.target.files && e.target.files[0];
       if (!f) return;
       try {
-        const res = await processUploadedImageSafe(f, 1100, 0.85);
+        const res = await processUploadedImageSafe(f, 960, 0.78);
         uploadedImgData = res.dataUrl;
         imgUrlInput.value = '';
         previewImg.src = uploadedImgData;
@@ -5741,7 +5782,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       if (state.activeCategories.length > 0) {
         if (!state.activeCategories.some(sel => charCats.includes(sel))) return false;
       }
-      if (query && !c.name.toLowerCase().includes(query) && !c.plot.toLowerCase().includes(query) && !(c.loveQuote || '').toLowerCase().includes(query) && !charCats.join(' ').toLowerCase().includes(query)) return false;
+      if (query && !(c.name || '').toLowerCase().includes(query) && !(c.plot || '').toLowerCase().includes(query) && !(c.loveQuote || '').toLowerCase().includes(query) && !charCats.join(' ').toLowerCase().includes(query)) return false;
       return true;
     });
 
@@ -5755,43 +5796,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
       return `${arr.slice(0, 2).join(' · ')} +${arr.length - 2}`;
     };
 
-    const cardsHtml = list.length ? list.map(char => {
-      const unlocked = isCharEffectivelyUnlocked(char, uidCur);
-      const hiddenActive = isHiddenCharEffectiveHiddenForUser(char);
-      const loveCount = Array.isArray(char.unlockedUserIds) ? char.unlockedUserIds.length : 0;
-
-      return `
-        <article class="char-card" data-open-char="${escapeHtml(char.id)}">
-          <div class="char-thumb-wrap">
-            <img src="${escapeHtml(char.image)}" alt="${escapeHtml(char.name)}" loading="lazy">
-            <span class="char-badge-top">${escapeHtml(formatCardCats(char))}</span>
-            ${char.isFixMode
-              ? `<span class="char-badge-status badge-fix-char">${svgIcon('lock', 11)} Đang Fix</span>`
-              : (unlocked
-                ? `<span class="char-badge-status badge-unlocked">${svgIcon('check', 11)} Đã mở khóa</span>`
-                : (hiddenActive
-                  ? `<span class="char-badge-status badge-hidden-char">${svgIcon('discord', 11)} Kín</span>`
-                  : ''))}
-          </div>
-          <div class="char-card-body">
-            <h3 class="char-card-title">
-              <span>${escapeHtml(char.name)}</span>
-              ${isVerifiedOwnerActive() ? `
-                <span style="display:inline-flex;gap:5px;">
-                  <button class="icon-btn-circle" style="width:28px;height:28px;" data-edit-char="${escapeHtml(char.id)}" title="Sửa" type="button">${svgIcon('edit', 13)}</button>
-                  <button class="icon-btn-circle" style="width:28px;height:28px;color:var(--danger-soft);" data-delete-char="${escapeHtml(char.id)}" title="Xóa" type="button">${svgIcon('trash', 13)}</button>
-                </span>
-              ` : ''}
-            </h3>
-            <p class="char-card-quote">${escapeHtml(char.loveQuote || char.plot)}</p>
-            <div class="char-card-meta">
-              <span class="love-stat-mini">${svgIcon('heartFilled', 11)} <span class="love-stat-text">${loveCount} đã hôn ${escapeHtml(char.name)}</span></span>
-              <span style="color:var(--accent-bright);font-weight:500;flex-shrink:0;white-space:nowrap;">Xem chi tiết</span>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('') : `
+    const cardsHtml = `
       <div class="notice-box notice-info" style="grid-column:1/-1;text-align:center;padding:34px 20px;">
         <div style="margin-bottom:8px;color:var(--accent-bright);">${svgIcon('sparkle', 24)}</div>
         <div style="font-weight:600;margin-bottom:4px;">${archiveOnly ? 'Bạn chưa mở khóa nhân vật nào trong Lưu Trữ' : 'Chưa tìm thấy nhân vật phù hợp'}</div>
@@ -6052,7 +6057,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           ${char.profileLink ? `
             <a class="char-profile-ribbon" href="${escapeHtml(char.profileLink)}" target="_blank" rel="noopener noreferrer">
               ${svgIcon('profile', 14)}
-              <span>PROFILE · ${escapeHtml(char.name.toUpperCase())}</span>
+              <span>PROFILE · ${escapeHtml((char.name || '').toUpperCase())}</span>
             </a>
           ` : ''}
 
@@ -6921,15 +6926,8 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   // Static Controls Listeners
   document.getElementById('btn-enter-app').onclick = async () => {
-    try { SoundFX.chime(); } catch (_) {}
-    try {
-      if (bootReadyPromise) {
-        await Promise.race([
-          bootReadyPromise,
-          new Promise(resolve => setTimeout(resolve, 800))
-        ]);
-      }
-    } catch (_) {}
+    SoundFX.chime();
+    if (bootReadyPromise) await bootReadyPromise;
     enterDashboardImmediate();
   };
 
@@ -7006,12 +7004,9 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
   // Boot
   (async function boot() {
     bootReadyPromise = loadPersistedData();
-    try {
-      await bootReadyPromise;
-    } catch (_) {}
+    await bootReadyPromise;
     checkPrivateLinkParams();
     renderAll();
-    syncInitialFirebaseInBackground();
   })();
 })();
 </script>
