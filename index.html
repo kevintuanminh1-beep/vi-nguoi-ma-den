@@ -2682,7 +2682,7 @@ img { max-width: 100%; display: block; }
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
-  const FIREBASE_DB_URL = 'https://vinguoimaden-4845a-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const FIREBASE_DB_URL = 'https://cinna-d38c5-default-rtdb.asia-southeast1.firebasedatabase.app';
   const DB_NAME = 'ViNguoiMaDenDB';
   const STORE_NAME = 'appStore';
   const STATE_KEY = 'mainState_v1';
@@ -3116,41 +3116,67 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
   }
 
+  let _lastRemoteMetaRev = 0;
+  let _lastRemoteCharsRev = 0;
+  let _lastRemoteCfgRev = 0;
+
+  function bumpRemoteMeta(path = '') {
+    const now = Date.now();
+    _lastRemoteMetaRev = now;
+    if (path.startsWith('characters')) _lastRemoteCharsRev = now;
+    else if (path.startsWith('config')) _lastRemoteCfgRev = now;
+    const metaPayload = {
+      rev: now,
+      charsRev: _lastRemoteCharsRev || now,
+      cfgRev: _lastRemoteCfgRev || now
+    };
+    fbRequest('_meta', 'PUT', metaPayload, 8000).catch(() => {});
+  }
+
   function fbPut(path, data) {
-    return fbRequest(path, 'PUT', data, 18000).catch(err => {
-      console.warn('Firebase PUT warning:', path, err);
-      queuePendingOp('PUT', path, data);
-      showToast('Mạng chậm: đã xếp hàng đồng bộ an toàn trên máy.', 2800);
-    });
+    return fbRequest(path, 'PUT', data, 18000)
+      .then(res => { if (path !== '_meta') bumpRemoteMeta(path); return res; })
+      .catch(err => {
+        console.warn('Firebase PUT warning:', path, err);
+        queuePendingOp('PUT', path, data);
+        showToast('Mạng chậm: đã xếp hàng đồng bộ an toàn trên máy.', 2800);
+      });
   }
 
   function fbPatch(path, data) {
-    return fbRequest(path, 'PATCH', data, 18000).catch(err => {
-      console.warn('Firebase PATCH warning:', path, err);
-      queuePendingOp('PATCH', path, data);
-    });
+    return fbRequest(path, 'PATCH', data, 18000)
+      .then(res => { if (path !== '_meta') bumpRemoteMeta(path); return res; })
+      .catch(err => {
+        console.warn('Firebase PATCH warning:', path, err);
+        queuePendingOp('PATCH', path, data);
+      });
   }
 
   function fbDelete(path) {
-    return fbRequest(path, 'DELETE', undefined, 18000).catch(err => {
-      console.warn('Firebase DELETE warning:', path, err);
-      queuePendingOp('DELETE', path, undefined);
-    });
+    return fbRequest(path, 'DELETE', undefined, 18000)
+      .then(res => { if (path !== '_meta') bumpRemoteMeta(path); return res; })
+      .catch(err => {
+        console.warn('Firebase DELETE warning:', path, err);
+        queuePendingOp('DELETE', path, undefined);
+      });
   }
 
   async function flushPendingOps() {
     const ops = getPendingOps();
     if (!ops.length) return;
     const remaining = [];
+    let lastPushedPath = '';
     for (const op of ops) {
       try {
         await fbRequest(op.path, op.type, op.data, 18000);
+        lastPushedPath = op.path;
       } catch (_) {
         remaining.push(op);
       }
     }
     savePendingOps(remaining);
     setPendingSync(false);
+    if (lastPushedPath) bumpRemoteMeta(lastPushedPath);
   }
 
   function getConfigPayload() {
@@ -3423,121 +3449,161 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
   }
 
-  async function pushAllLocalToFirebaseChunked(showAlert = true) {
-    try {
-      if (showAlert) showToast('Đang đẩy toàn bộ dữ liệu lên Firebase...', 5000);
-      await fbRequest('config', 'PUT', getConfigPayload(), 20000);
-
-      for (const c of toArraySafe(dbData.characters)) {
-        await fbRequest(`characters/${safeFbKey(c.id)}`, 'PUT', serializeCharForFb(c), 20000);
-        const uids = toArraySafe(c.unlockedUserIds);
-        if (uids.length > 0) {
-          const uMap = {};
-          uids.forEach(u => { uMap[safeFbKey(u)] = true; });
-          await fbRequest(`unlocks/${safeFbKey(c.id)}`, 'PATCH', uMap, 20000);
-        }
+  async function autoSeedFirebaseChunked() {
+    await fbRequest('config', 'PUT', getConfigPayload(), 20000);
+    for (const c of toArraySafe(dbData.characters)) {
+      await fbRequest(`characters/${safeFbKey(c.id)}`, 'PUT', serializeCharForFb(c), 20000);
+      const uids = toArraySafe(c.unlockedUserIds);
+      if (uids.length > 0) {
+        const uMap = {};
+        uids.forEach(u => { uMap[safeFbKey(u)] = true; });
+        await fbRequest(`unlocks/${safeFbKey(c.id)}`, 'PATCH', uMap, 20000);
       }
-
-      for (const u of toArraySafe(dbData.registeredUsers)) {
-        await fbRequest(`registeredUsers/${safeFbKey(u.id)}`, 'PUT', u, 20000);
-      }
-
-      for (const cmt of toArraySafe(dbData.comments)) {
-        await fbRequest(`comments/${safeFbKey(cmt.id)}`, 'PUT', serializeCommentForFb(cmt), 20000);
-      }
-
-      for (const l of toArraySafe(dbData.verificationLogs)) {
-        await fbRequest(`verificationLogs/${safeFbKey(l.id)}`, 'PUT', l, 20000);
-      }
-
-      for (const s of toArraySafe(dbData.supportRequests)) {
-        await fbRequest(`supportRequests/${safeFbKey(s.id)}`, 'PUT', s, 20000);
-      }
-
-      if (toArraySafe(dbData.usedCodes).length > 0) {
-        const cMap = {};
-        toArraySafe(dbData.usedCodes).forEach(code => { cMap[safeFbKey(code)] = true; });
-        await fbRequest('usedCodes', 'PATCH', cMap, 20000);
-      }
-
-      savePendingOps([]);
-      setPendingSync(false);
-      _lastRemoteHash = computeFastSyncDigest(dbData);
-      if (showAlert) {
-        SoundFX.success();
-        showToast(`Đã đồng bộ xong ${dbData.characters.length} nhân vật & ${dbData.registeredUsers.length} tài khoản lên Firebase!`, 4500);
-      }
-      return true;
-    } catch (err) {
-      console.error('Push to Firebase failed:', err);
-      if (showAlert) {
-        SoundFX.error();
-        showToast(`Lỗi đẩy lên Firebase: ${err.message || 'Kiểm tra lại Rules / mạng'}`, 5000);
-      }
-      return false;
     }
+    for (const u of toArraySafe(dbData.registeredUsers)) {
+      await fbRequest(`registeredUsers/${safeFbKey(u.id)}`, 'PUT', u, 20000);
+    }
+    for (const cmt of toArraySafe(dbData.comments)) {
+      await fbRequest(`comments/${safeFbKey(cmt.id)}`, 'PUT', serializeCommentForFb(cmt), 20000);
+    }
+    for (const l of toArraySafe(dbData.verificationLogs)) {
+      const cleanLog = { ...l };
+      if (cleanLog.heartImage && cleanLog.heartImage.length > 60000) cleanLog.heartImage = await shrinkDataUrlForLog(cleanLog.heartImage, 320, 0.45);
+      if (cleanLog.commentImage && cleanLog.commentImage.length > 60000) cleanLog.commentImage = await shrinkDataUrlForLog(cleanLog.commentImage, 320, 0.45);
+      await fbRequest(`verificationLogs/${safeFbKey(cleanLog.id)}`, 'PUT', cleanLog, 20000);
+    }
+    for (const s of toArraySafe(dbData.supportRequests)) {
+      const cleanSup = { ...s };
+      if (cleanSup.heartImage && cleanSup.heartImage.length > 60000) cleanSup.heartImage = await shrinkDataUrlForLog(cleanSup.heartImage, 320, 0.45);
+      if (cleanSup.commentImage && cleanSup.commentImage.length > 60000) cleanSup.commentImage = await shrinkDataUrlForLog(cleanSup.commentImage, 320, 0.45);
+      await fbRequest(`supportRequests/${safeFbKey(cleanSup.id)}`, 'PUT', cleanSup, 20000);
+    }
+    if (toArraySafe(dbData.usedCodes).length > 0) {
+      const cMap = {};
+      toArraySafe(dbData.usedCodes).forEach(code => { cMap[safeFbKey(code)] = true; });
+      await fbRequest('usedCodes', 'PATCH', cMap, 20000);
+    }
+    const now = Date.now();
+    _lastRemoteMetaRev = now;
+    _lastRemoteCharsRev = now;
+    _lastRemoteCfgRev = now;
+    await fbRequest('_meta', 'PUT', { rev: now, charsRev: now, cfgRev: now }, 8000).catch(() => {});
   }
 
   let _fbSyncPromise = null;
   let _lastRemoteHash = '';
-  async function syncFromFirebase(shouldRender = false) {
+  async function syncFromFirebase(shouldRender = false, forceFull = false) {
     if (_fbSyncPromise) return _fbSyncPromise;
     _fbSyncPromise = (async () => {
       try {
         await flushPendingOps();
-        const remote = await fbRequest('', 'GET', undefined, 15000);
-        if (remote === null) {
+
+        // 1. Chỉ tải _meta (~60 byte) để kiểm tra xem có thay đổi mới không
+        const metaPing = await fbRequest('_meta', 'GET', undefined, 8000).catch(() => null);
+        if (!forceFull && _lastRemoteMetaRev > 0 && metaPing && typeof metaPing.rev === 'number' && metaPing.rev === _lastRemoteMetaRev) {
+          return true;
+        }
+
+        const needChars = forceFull || _lastRemoteCharsRev === 0 || !metaPing || metaPing.charsRev !== _lastRemoteCharsRev;
+        const needCfg = forceFull || _lastRemoteCfgRev === 0 || !metaPing || metaPing.cfgRev !== _lastRemoteCfgRev;
+        const isOwner = isVerifiedOwnerAccount();
+
+        const [cfg, chars, unl, cmts, usrs, codes] = await Promise.all([
+          needCfg ? fbRequest('config', 'GET', undefined, 15000) : Promise.resolve(getConfigPayload()),
+          needChars ? fbRequest('characters', 'GET', undefined, 25000) : Promise.resolve(null),
+          fbRequest('unlocks', 'GET', undefined, 15000),
+          fbRequest('comments', 'GET', undefined, 15000),
+          fbRequest('registeredUsers', 'GET', undefined, 15000),
+          fbRequest('usedCodes', 'GET', undefined, 15000)
+        ]);
+
+        if (needCfg && needChars && !cfg && !chars && !usrs) {
           if (hasCustomDbContent(dbData)) {
-            await pushAllLocalToFirebaseChunked(false);
+            await autoSeedFirebaseChunked();
           }
           return true;
         }
-        if (remote && typeof remote === 'object' && (remote.config || remote.characters || remote.registeredUsers)) {
-          const parsedRemote = deserializeFirebaseSnapshot(remote);
-          if (hasCustomDbContent(dbData) && !hasCustomDbContent(parsedRemote)) {
-            await pushAllLocalToFirebaseChunked(false);
-            return true;
-          }
-          reconcileAndHealData(parsedRemote, dbData, true);
-          ensureOwnerAccountRecord();
 
-          const nextHash = computeFastSyncDigest(parsedRemote);
-          const changed = nextHash !== _lastRemoteHash;
-          _lastRemoteHash = nextHash;
+        let charsPayload = chars;
+        if (!needChars) {
+          const cachedMap = {};
+          toArraySafe(dbData.characters).forEach(c => { cachedMap[safeFbKey(c.id)] = serializeCharForFb(c); });
+          charsPayload = cachedMap;
+        }
 
-          dbData = parsedRemote;
-          ensureOwnerAccountRecord();
-          if (!state.currentUserId) {
-            restoreSessionFromStorage();
-            const restored = getCurrentUser();
-            if (restored) {
-              try { localStorage.setItem(USER_BACKUP_KEY, JSON.stringify(restored)); } catch (_) {}
-              if (state.enteredApp) closeModal();
-            }
-          }
-          await saveLocalCacheOnly();
-          syncYouTubeFromData();
+        let vlogs = null;
+        let sups = null;
+        if (isOwner) {
+          [vlogs, sups] = await Promise.all([
+            fbRequest('verificationLogs', 'GET', undefined, 20000),
+            fbRequest('supportRequests', 'GET', undefined, 20000)
+          ]);
+        }
 
-          if ((window.location.hash.includes('char=') || window.location.search.includes('char=')) && !state.selectedCharId) {
-            checkPrivateLinkParams();
-          }
+        const remote = {
+          config: cfg,
+          characters: charsPayload,
+          unlocks: unl,
+          comments: cmts,
+          registeredUsers: usrs,
+          usedCodes: codes,
+          verificationLogs: isOwner ? vlogs : dbData.verificationLogs,
+          supportRequests: isOwner ? sups : dbData.supportRequests
+        };
 
-          if (shouldRender && changed && state.enteredApp) {
-            updateOwnerBadges();
-            refreshLiveCountsInDom();
-            const modalOpen = !document.getElementById('modal-root').classList.contains('hidden');
-            const replyOpen = Boolean(document.querySelector('.reply-box-inline:not(.hidden)'));
-            const activeEl = document.activeElement;
-            const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
-            if (!modalOpen && !replyOpen && !isTyping) {
-              const ws = document.getElementById('workspace');
-              const prevScroll = ws ? ws.scrollTop : 0;
-              renderAll();
-              if (ws) ws.scrollTop = prevScroll;
-            }
-          }
+        const parsedRemote = deserializeFirebaseSnapshot(remote);
+        if (hasCustomDbContent(dbData) && !hasCustomDbContent(parsedRemote)) {
+          await autoSeedFirebaseChunked();
           return true;
         }
+
+        if (metaPing && typeof metaPing.rev === 'number') {
+          _lastRemoteMetaRev = metaPing.rev;
+          if (metaPing.charsRev) _lastRemoteCharsRev = metaPing.charsRev;
+          if (metaPing.cfgRev) _lastRemoteCfgRev = metaPing.cfgRev;
+        } else {
+          bumpRemoteMeta('characters');
+        }
+
+        reconcileAndHealData(parsedRemote, dbData, true);
+        ensureOwnerAccountRecord();
+
+        const nextHash = computeFastSyncDigest(parsedRemote);
+        const changed = nextHash !== _lastRemoteHash;
+        _lastRemoteHash = nextHash;
+
+        dbData = parsedRemote;
+        ensureOwnerAccountRecord();
+        if (!state.currentUserId) {
+          restoreSessionFromStorage();
+          const restored = getCurrentUser();
+          if (restored) {
+            try { localStorage.setItem(USER_BACKUP_KEY, JSON.stringify(restored)); } catch (_) {}
+            if (state.enteredApp) closeModal();
+          }
+        }
+        await saveLocalCacheOnly();
+        syncYouTubeFromData();
+
+        if ((window.location.hash.includes('char=') || window.location.search.includes('char=')) && !state.selectedCharId) {
+          checkPrivateLinkParams();
+        }
+
+        if (shouldRender && changed && state.enteredApp) {
+          updateOwnerBadges();
+          refreshLiveCountsInDom();
+          const modalOpen = !document.getElementById('modal-root').classList.contains('hidden');
+          const replyOpen = Boolean(document.querySelector('.reply-box-inline:not(.hidden)'));
+          const activeEl = document.activeElement;
+          const isTyping = activeEl && (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT');
+          if (!modalOpen && !replyOpen && !isTyping) {
+            const ws = document.getElementById('workspace');
+            const prevScroll = ws ? ws.scrollTop : 0;
+            renderAll();
+            if (ws) ws.scrollTop = prevScroll;
+          }
+        }
+        return true;
       } catch (err) {
         console.warn('Firebase sync error:', err);
       }
@@ -4086,7 +4152,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
   }
 
-  async function shrinkDataUrlForLog(dataUrl, maxDim = 480, quality = 0.55) {
+  async function shrinkDataUrlForLog(dataUrl, maxDim = 320, quality = 0.45) {
     if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image')) return dataUrl || '';
     try {
       const img = await loadHtmlImage(dataUrl);
@@ -4669,6 +4735,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             closeModal();
             showToast(`Chào mừng Chủ Web ${ownerAcc.name} đã trở lại!`);
             renderAll();
+            syncFromFirebase(true, true);
             if (onDone) onDone();
             return;
           }
@@ -4748,6 +4815,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
             closeModal();
             showToast(`Đã đăng nhập quyền Chủ Web (${ownerAcc.name})`);
             renderAll();
+            syncFromFirebase(true, true);
             if (onDone) onDone();
             return;
           }
@@ -6143,7 +6211,7 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
           </div>
           ${isVerifiedOwnerActive() && !archiveOnly ? `
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn-soft" id="btn-force-fb-push" type="button">${svgIcon('sparkle', 14)} <span>Đẩy lên Firebase</span></button>
+               
               <button class="btn-soft" id="rail-btn-yt" type="button">${svgIcon('music', 14)} <span>Nhạc YouTube</span></button>
               <button class="btn-soft" id="btn-manage-cats" type="button">${svgIcon('tag', 14)} <span>Thể loại</span></button>
               <button class="btn-primary" id="btn-create-char" type="button">${svgIcon('plus', 15)} <span>Tạo nhân vật</span></button>
@@ -6729,186 +6797,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     requestAnimationFrame(() => landing.classList.remove('fade-out'));
   }
 
-  async function openFirebaseDiagModal() {
-    const modalRoot = document.getElementById('modal-root');
-    const localChars = toArraySafe(dbData.characters);
-    const localKisses = localChars.reduce((sum, c) => sum + toArraySafe(c.unlockedUserIds).length, 0);
-    const localUsers = toArraySafe(dbData.registeredUsers).length;
-    const localCmts = toArraySafe(dbData.comments).length;
-
-    modalRoot.innerHTML = `
-      <div class="modal-card wide">
-        <div class="modal-head">
-          <h3 class="modal-title">${svgIcon('sparkle', 18)} <span>Chẩn đoán & Đồng bộ Firebase</span></h3>
-          <button class="icon-btn-circle" data-action="close-modal" type="button">${svgIcon('close', 16)}</button>
-        </div>
-        <div class="modal-body">
-          <div style="font-size:12px;color:var(--text-dim);word-break:break-all;">
-            Đang chạy tại: <strong style="color:var(--text-sub);">${escapeHtml(window.location.href.split('#')[0])}</strong>
-          </div>
-          <div id="diag-status-box" class="notice-box notice-info">
-            Đang kiểm tra kết nối Đọc & Ghi tới Firebase...
-          </div>
-          <div class="modal-grid-2">
-            <div class="rail-card">
-              <div class="rail-title">Trên máy này (Local)</div>
-              <div style="font-size:12.5px;color:var(--text-sub);line-height:1.8;">
-                Nhân vật: <strong>${localChars.length}</strong><br>
-                Tổng lượt hôn: <strong>${localKisses}</strong><br>
-                Tài khoản: <strong>${localUsers}</strong><br>
-                Bình luận: <strong>${localCmts}</strong>
-              </div>
-            </div>
-            <div class="rail-card">
-              <div class="rail-title">Trên Server Firebase</div>
-              <div id="diag-remote-stats" style="font-size:12.5px;color:var(--text-sub);line-height:1.8;">
-                Đang tải dữ liệu từ server...
-              </div>
-            </div>
-          </div>
-          <div id="diag-push-log" class="notice-box notice-info hidden" style="max-height:160px;overflow-y:auto;font-family:var(--font-mono);font-size:11.5px;"></div>
-          <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
-            <button class="btn-soft" data-action="close-modal" type="button">Đóng</button>
-            <button class="btn-primary" id="btn-diag-push-now" type="button">${svgIcon('sparkle', 15)} <span>Ép đẩy toàn bộ từ máy này lên Firebase</span></button>
-          </div>
-        </div>
-      </div>
-    `;
-    modalRoot.classList.remove('hidden');
-
-    const statusEl = document.getElementById('diag-status-box');
-    const remoteEl = document.getElementById('diag-remote-stats');
-    const logEl = document.getElementById('diag-push-log');
-    const pushBtn = document.getElementById('btn-diag-push-now');
-
-    let readOk = false;
-    let writeOk = false;
-    let errDetail = '';
-
-    try {
-      const pingUrl = `${FIREBASE_DB_URL}/vnm/_diag_ping.json`;
-      const rGet = await fetch(`${FIREBASE_DB_URL}/vnm/config.json`);
-      if (!rGet.ok) throw new Error(`Lỗi ĐỌC HTTP ${rGet.status} (Kiểm tra Firebase Rules .read)`);
-      readOk = true;
-
-      const rPut = await fetch(pingUrl, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ t: Date.now() })
-      });
-      if (!rPut.ok) throw new Error(`Lỗi GHI HTTP ${rPut.status} (Firebase Rules .write đang bị khóa!)`);
-      writeOk = true;
-      fetch(pingUrl, { method: 'DELETE' }).catch(() => {});
-    } catch (err) {
-      errDetail = err.message || 'Lỗi kết nối mạng';
-    }
-
-    if (readOk && writeOk) {
-      statusEl.className = 'notice-box notice-success';
-      statusEl.innerHTML = '<strong>Kết nối ĐỌC & GHI Firebase đều hoạt động bình thường (200 OK)!</strong>';
-    } else {
-      statusEl.className = 'notice-box notice-error';
-      statusEl.innerHTML = `<strong>Phát hiện lỗi kết nối Firebase:</strong> ${escapeHtml(errDetail)}<br>
-      <span style="font-size:12px;">Nếu báo 401/403: Hãy vào Firebase Console -> Realtime Database -> Tab <strong>Rules</strong> -> đặt <code>".read": true, ".write": true</code> rồi bấm <strong>Publish</strong>.</span>`;
-    }
-
-    try {
-      const remote = await fbRequest('', 'GET', undefined, 30000);
-      if (remote && typeof remote === 'object') {
-        const parsed = deserializeFirebaseSnapshot(remote);
-        const rChars = toArraySafe(parsed.characters);
-        const rKisses = rChars.reduce((s, c) => s + toArraySafe(c.unlockedUserIds).length, 0);
-        const sizeKb = Math.round(JSON.stringify(remote).length / 1024);
-        remoteEl.innerHTML = `
-          Nhân vật: <strong>${rChars.length}</strong><br>
-          Tổng lượt hôn: <strong>${rKisses}</strong><br>
-          Tài khoản: <strong>${toArraySafe(parsed.registeredUsers).length}</strong><br>
-          Bình luận: <strong>${toArraySafe(parsed.comments).length}</strong><br>
-          Dung lượng DB: <strong>${sizeKb} KB</strong>
-        `;
-      } else {
-        remoteEl.innerHTML = 'Firebase hiện đang trống (null).';
-      }
-    } catch (err) {
-      remoteEl.innerHTML = `<span style="color:var(--danger-soft);">Không tải được: ${escapeHtml(err.message)}</span>`;
-    }
-
-    pushBtn.onclick = async () => {
-      pushBtn.disabled = true;
-      logEl.classList.remove('hidden');
-      const addLog = (line) => {
-        logEl.innerHTML += `<div>${escapeHtml(line)}</div>`;
-        logEl.scrollTop = logEl.scrollHeight;
-      };
-      logEl.innerHTML = '';
-
-      try {
-        addLog('1. Đang đẩy config...');
-        await fbRequest('config', 'PUT', getConfigPayload(), 25000);
-
-        const chars = toArraySafe(dbData.characters);
-        for (let i = 0; i < chars.length; i++) {
-          const c = chars[i];
-          addLog(`2. Đẩy nhân vật (${i + 1}/${chars.length}): ${c.name}...`);
-          await fbRequest(`characters/${safeFbKey(c.id)}`, 'PUT', serializeCharForFb(c), 25000);
-          const uids = toArraySafe(c.unlockedUserIds);
-          if (uids.length > 0) {
-            const uMap = {};
-            uids.forEach(u => { uMap[safeFbKey(u)] = true; });
-            await fbRequest(`unlocks/${safeFbKey(c.id)}`, 'PATCH', uMap, 25000);
-          }
-        }
-
-        const users = toArraySafe(dbData.registeredUsers);
-        addLog(`3. Đang đẩy ${users.length} tài khoản...`);
-        for (const u of users) {
-          await fbRequest(`registeredUsers/${safeFbKey(u.id)}`, 'PUT', u, 25000);
-        }
-
-        const cmts = toArraySafe(dbData.comments);
-        addLog(`4. Đang đẩy ${cmts.length} bình luận...`);
-        for (const cmt of cmts) {
-          await fbRequest(`comments/${safeFbKey(cmt.id)}`, 'PUT', serializeCommentForFb(cmt), 25000);
-        }
-
-        const logs = toArraySafe(dbData.verificationLogs);
-        addLog(`5. Đang nén & đẩy ${logs.length} lịch sử duyệt...`);
-        for (const l of logs) {
-          const cleanLog = { ...l };
-          if (cleanLog.heartImage && cleanLog.heartImage.length > 140000) cleanLog.heartImage = await shrinkDataUrlForLog(cleanLog.heartImage, 420, 0.5);
-          if (cleanLog.commentImage && cleanLog.commentImage.length > 140000) cleanLog.commentImage = await shrinkDataUrlForLog(cleanLog.commentImage, 420, 0.5);
-          await fbRequest(`verificationLogs/${safeFbKey(cleanLog.id)}`, 'PUT', cleanLog, 25000);
-        }
-
-        const sups = toArraySafe(dbData.supportRequests);
-        addLog(`6. Đang nén & đẩy ${sups.length} yêu cầu hỗ trợ...`);
-        for (const s of sups) {
-          const cleanSup = { ...s };
-          if (cleanSup.heartImage && cleanSup.heartImage.length > 140000) cleanSup.heartImage = await shrinkDataUrlForLog(cleanSup.heartImage, 420, 0.5);
-          if (cleanSup.commentImage && cleanSup.commentImage.length > 140000) cleanSup.commentImage = await shrinkDataUrlForLog(cleanSup.commentImage, 420, 0.5);
-          await fbRequest(`supportRequests/${safeFbKey(cleanSup.id)}`, 'PUT', cleanSup, 25000);
-        }
-
-        if (toArraySafe(dbData.usedCodes).length > 0) {
-          const cMap = {};
-          toArraySafe(dbData.usedCodes).forEach(code => { cMap[safeFbKey(code)] = true; });
-          await fbRequest('usedCodes', 'PATCH', cMap, 25000);
-        }
-
-        savePendingOps([]);
-        setPendingSync(false);
-        addLog('HOÀN TẤT! Đã đẩy sạch sẽ toàn bộ lên Firebase.');
-        SoundFX.success();
-        showToast('Đã đồng bộ toàn bộ lên Firebase thành công!');
-      } catch (err) {
-        addLog(`LỖI DỪNG LẠI: ${err.message || err}`);
-        SoundFX.error();
-      } finally {
-        pushBtn.disabled = false;
-      }
-    };
-  }
-
   /* ==================== GLOBAL EVENT DELEGATION ==================== */
   document.addEventListener('click', async (e) => {
     const target = e.target;
@@ -7048,12 +6936,6 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
     }
 
     // Owner buttons (strictly verified)
-    if (target.closest('#btn-force-fb-push')) {
-      if (!isVerifiedOwnerActive()) return;
-      SoundFX.click();
-      openFirebaseDiagModal();
-      return;
-    }
     if (target.closest('#btn-create-char')) {
       if (!isVerifiedOwnerActive()) return;
       SoundFX.click();
@@ -7435,12 +7317,12 @@ Lưu ý nhỏ: Sau khi duyệt thành công, liên kết sẽ được mở khó
 
   window.addEventListener('hashchange', checkPrivateLinkParams);
 
-  // Background auto-sync every 10s (always updates badges & kiss counts safely without interrupting typing)
+  // Background lightweight _meta check every 25s (~60 bytes when idle)
   setInterval(() => {
     if (state.enteredApp && !state.activeVerification && !document.hidden) {
       syncFromFirebase(true);
     }
-  }, 10000);
+  }, 25000);
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state.enteredApp && !state.activeVerification) {
